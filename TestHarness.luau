@@ -1,0 +1,202 @@
+-- Small engine-double harness: behavior checks, not an engine renderer.
+local signalConnections = {}
+local function signal()
+    local s = { listeners = {} }
+    function s:Connect(fn)
+        local c = { Connected = true, fn = fn }
+        function c:Disconnect() self.Connected = false end
+        table.insert(self.listeners,c); table.insert(signalConnections,c)
+        return c
+    end
+    function s:Fire(...)
+        for _,c in ipairs(self.listeners) do if c.Connected then c.fn(...) end end
+    end
+    return s
+end
+local function enumType(name)
+    local e = {}
+    setmetatable(e,{ __index = function(t,k)
+        local item = { Name = k,EnumType = t,_kind = "EnumItem" }
+        rawset(t,k,item); return item
+    end })
+    return e
+end
+local Enum = setmetatable({},{__index = function(t,k) local v = enumType(k); rawset(t,k,v); return v end})
+local function vector(x,y,z)
+    return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},{__sub = function(a,b) return vector(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end})
+end
+local Vector2,Vector3 = {new=vector},{new=vector}
+local UDim = {new = function(s,o) return {Scale=s,Offset=o} end}
+local UDim2 = {new = function(xs,xo,ys,yo) return {X=UDim.new(xs or 0,xo or 0),Y=UDim.new(ys or 0,yo or 0)} end}
+function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
+function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
+local Color3 = {}
+function Color3.fromRGB(r,g,b)
+    return {R=r/255,G=g/255,B=b/255,_kind="Color3",ToHex=function()
+        return string.format("%02X%02X%02X",r,g,b)
+    end}
+end
+function Color3.fromHex(hex)
+    return Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16))
+end
+local function typeof(v) return type(v)=="table" and v._kind or type(v) end
+local ColorSequence,NumberSequence,NumberSequenceKeypoint,TweenInfo = {},{},{},{}
+for _,t in ipairs({ColorSequence,NumberSequence,NumberSequenceKeypoint,TweenInfo}) do t.new = function(...) return {...} end end
+local task = { spawn=function(fn,...) fn(...) end,delay=function() end }
+local warnings = {}
+local function warn(v) table.insert(warnings,v) end
+local eventNames = {Activated=true,InputBegan=true,InputChanged=true,InputEnded=true,FocusLost=true,Destroying=true}
+local Instance = {}
+function Instance.new(class)
+    local props = {ClassName=class,Name=class,Visible=true,Position=UDim2.new(),AbsoluteSize=vector(940,580),AbsolutePosition=vector(0,0)}
+    local object = { _props=props,_children={},_signals={} }
+    local methods = {}
+    function methods:GetPropertyChangedSignal(name)
+        if not self._signals[name] then self._signals[name]=signal() end
+        return self._signals[name]
+    end
+    function methods:FindFirstChildOfClass(name)
+        for _,child in ipairs(self._children) do if child.ClassName==name then return child end end
+    end
+    function methods:WaitForChild(name)
+        for _,child in ipairs(self._children) do if child.Name==name then return child end end
+        error("Missing child: " .. name)
+    end
+    function methods:Destroy()
+        if self._props.dead then return end
+        self._props.dead=true
+        self.Destroying:Fire()
+        for _,child in ipairs(self._children) do child:Destroy() end
+        for _,s in pairs(self._signals) do for _,c in ipairs(s.listeners) do c:Disconnect() end end
+    end
+    return setmetatable(object,{
+        __index=function(t,k)
+            if methods[k] then return methods[k] end
+            if eventNames[k] then
+                if not t._signals[k] then t._signals[k]=signal() end
+                return t._signals[k]
+            end
+            return props[k]
+        end,
+        __newindex=function(t,k,v)
+            props[k]=v
+            if k=="Parent" and v then table.insert(v._children,t) end
+        end,
+    })
+end
+local playerGui=Instance.new("PlayerGui")
+local player=Instance.new("Player"); playerGui.Parent=player
+local UIS = {InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),GetFocusedTextBox=function() return nil end}
+local client=true
+local TweenService={Create=function(_,object,info,props)
+    return {Play=function() for k,v in pairs(props) do object[k]=v end end}
+end}
+local encoded={}; local nextId=0
+local HttpService={JSONEncode=function(_,value) nextId+=1; local key="JSON:"..nextId; encoded[key]=value; return key end,
+    JSONDecode=function(_,value) assert(encoded[value],"invalid JSON"); return encoded[value] end}
+local Lighting=Instance.new("Lighting")
+local services={Players={LocalPlayer=player},UserInputService=UIS,TweenService=TweenService,
+    HttpService=HttpService,Lighting=Lighting,RunService={IsClient=function() return client end}}
+local game={GetService=function(_,name) assert(services[name],name); return services[name] end}
+local Cello = (function()
+
+-- CELLO_LIBRARY_INSERTION_POINT
+end)()
+local count=0
+local function check(value,label) assert(value,label); count+=1 end
+local function rejects(fn,label) check(not pcall(fn),label) end
+local function findText(root,value)
+    if root.Text==value then return root end
+    for _,child in ipairs(root._children) do local found=findText(child,value); if found then return found end end
+end
+client=false
+rejects(function() Cello:CreateWindow() end,"server init rejected")
+client=true
+local w=Cello:CreateWindow({Title="Test"})
+check(w.Gui.Parent==playerGui,"playerGui mount")
+local tab=w:AddTab({Name="Home"})
+local other=w:AddTab({Name="Other"})
+w:SelectTab("Home")
+check(tab.Page.Visible and not other.Page.Visible,"tab selection")
+rejects(function() w:AddTab({Name="Home"}) end,"duplicate tab rejected")
+local left=tab:AddSection({Name="General"})
+local right=tab:AddSection({Name="Secondary",Column=2})
+check(right.Frame.Parent==tab.Columns[2],"second column")
+local calls=0
+local toggle=left:AddToggle({Id="toggle",Name="Toggle",Default=true,Callback=function() calls+=1 end})
+check(toggle:Get()==true and calls==0,"default does not fire")
+toggle:Set(false); check(toggle:Get()==false and calls==1,"toggle Set")
+toggle:Set(true,true); check(calls==1,"silent Set")
+rejects(function() toggle:Set(1) end,"invalid toggle rejected")
+findText(left.Body,"Toggle").Parent._children[2].Activated:Fire()
+check(toggle:Get()==false,"toggle click")
+local slider=left:AddSlider({Id="slider",Min=0,Max=10,Step=0.5,Default=4})
+slider:Set(4.3); check(slider:Get()==4.5,"slider snaps")
+slider:Set(99); check(slider:Get()==10,"slider clamps")
+rejects(function() slider:Set(0/0) end,"NaN rejected")
+rejects(function() slider:Set(math.huge) end,"infinity rejected")
+rejects(function() left:AddSlider({Id="bad",Min=1,Max=1}) end,"invalid range rejected")
+local dropdown=left:AddDropdown({Id="drop",Options={"A","B"}})
+dropdown:Set("B"); check(dropdown:Get()=="B","dropdown Set")
+rejects(function() dropdown:Set("C") end,"invalid option rejected")
+local box=left:AddTextbox({Id="box",Default="ok",MaxLength=4})
+rejects(function() box:Set("too long") end,"text limit")
+local color=left:AddColorPicker({Id="color",Default="#aa22ff"})
+check(color:Get()=="AA22FF","hex normalization")
+color:Set(Color3.fromRGB(1,2,3)); check(color:Get()=="010203","Color3 conversion")
+rejects(function() color:Set("ZZZZZZ") end,"bad hex rejected")
+local pressed=0
+local key=right:AddKeybind({Id="key",Name="Action",Default=Enum.KeyCode.F,OnPressed=function() pressed+=1 end})
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.F},false)
+check(pressed==1,"key press")
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.F},true)
+check(pressed==1,"processed key ignored")
+w:SetVisible(false)
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.F},false)
+check(pressed==1 and w._reopen.Visible and not w._blur.Enabled,"hidden state")
+w._reopen.Activated:Fire(); check(w.Root.Visible and w._blur.Enabled,"reopen button")
+local keyButton=findText(right.Body,"F")
+keyButton.Activated:Fire()
+UIS.InputBegan:Fire({UserInputType=Enum.UserInputType.Keyboard,KeyCode=Enum.KeyCode.G},false)
+check(key:Get()=="G","key capture")
+keyButton.Activated:Fire()
+UIS.InputBegan:Fire({UserInputType=Enum.UserInputType.Keyboard,KeyCode=Enum.KeyCode.Escape},false)
+check(key:Get()=="G" and keyButton.Text=="G","key capture cancel")
+local snap=w:ExportConfig()
+toggle:Set(true); slider:Set(2); dropdown:Set("A")
+w:LoadConfig(snap,true)
+check(toggle:Get()==false and slider:Get()==10 and dropdown:Get()=="B","config roundtrip")
+rejects(function() w:LoadConfig({Version=1,Values={toggle=true,drop="invalid"}}) end,"config rejects invalid values")
+check(toggle:Get()==false,"invalid config is atomic")
+w:LoadConfig({Version=1,Values={futureSetting="ignored"}},true); check(true,"unknown IDs ignored")
+rejects(function() w:LoadConfig("bad json") end,"bad JSON rejected")
+w:SetOpacity(0); check(w.Opacity==0.15,"opacity clamps")
+w:SetBlur(true,999); check(w._blur.Size==56,"blur clamps")
+w:SetScale(10); check(w._scale==1.5 and w._uiScale.Scale<=1,"scale fits")
+w:Notify("Hello"); check(w._toast.Visible and w._toastText.Text=="Hello","toast")
+local broken=right:AddToggle({Id="broken",Callback=function() error("test failure") end})
+broken:Set(true); check(#warnings==1,"callback error isolated")
+local external=Instance.new("BlurEffect"); external.Parent=Lighting
+w:Destroy(); w:Destroy()
+check(w.Gui.dead and w._blur.dead and not external.dead,"cleanup owns only its blur")
+for _,c in ipairs(w._connections) do check(not c.Connected,"connection disconnected") end
+local second=Cello:CreateWindow(); local links=table.clone(second._connections)
+second.Gui:Destroy(); check(second._destroyed,"external GUI destroy cleans up")
+for _,c in ipairs(links) do check(not c.Connected,"input listener released") end
+rejects(function() toggle:Set(true) end,"old handles rejected")
+print("PASS: " .. count .. " behavior assertions; mock engine only")
+local short=Cello:MakeWindow({Name="Reusable script"})
+check(findText(short.Root,"Reusable script")~=nil,"MakeWindow maps title")
+local direct=short:MakeTab({Name="Main"})
+local first=direct:AddToggle({Name="Enabled",Default=false})
+local secondControl=direct:AddToggle({Name="Enabled",Default=true})
+check(first:Get()==false and secondControl:Get()==true,"direct tab controls")
+check(short._controls.CelloControl_1==first and short._controls.CelloControl_2==secondControl,"generated unique IDs")
+check(direct._defaultSection.Frame.Parent==direct.Columns[1],"default card uses original left column")
+first:Set(true); check(first:Get()==true,"short-form control handle")
+local flagged=direct:AddToggle({Flag="StableFlag",Default=true})
+check(short._controls.StableFlag==flagged,"Flag alias")
+rejects(function() direct:AddToggle({Flag="StableFlag"}) end,"duplicate Flag rejected")
+short:Destroy(); check(short._destroyed,"short-form cleanup")
+print("PASS: " .. count .. " total behavior assertions including reusable API")
+

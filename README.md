@@ -1,0 +1,81 @@
+# Cello UI Library
+
+A glassy Roblox scripting UI library. Load Cello, create a window, then add your own tabs and controls through its API.
+
+![Cello UI visual concept](concept.png)
+
+Smoked glass panels · magenta accents · cello logo · two-column sections · draggable window · mouse and touch input
+
+## Load the showcase
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Demo.lua"))()
+```
+
+**RightShift** hides/reopens the menu. The bottom-left **Cello** button also reopens it. Drag the title bar to move it.
+
+## Use the library in your script
+
+```lua
+local Cello = loadstring(game:HttpGet("https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Cello.lua"))()
+local Window = Cello:CreateWindow({ Title = "My Cello Menu" })
+local Tab = Window:AddTab({ Name = "Main", Description = "My controls" })
+local Section = Tab:AddSection({ Name = "General", Column = 1 })
+
+Section:AddButton({
+    Name = "Say hello",
+    Callback = function() Window:Notify("Hello from Cello!") end,
+})
+Section:AddToggle({
+    Id = "ShowHints", Name = "Show hints", Default = true,
+    Callback = function(Value) print("Hints:", Value) end,
+})
+Section:AddSlider({
+    Id = "Volume", Name = "Volume preference", Min = 0, Max = 100,
+    Default = 50, Step = 1, Suffix = "%",
+    Callback = function(Value) print("Volume preference:", Value) end,
+})
+```
+
+## Examples and tutorial
+
+- [Tutorial](TUTORIAL.md): load Cello, build a menu, wire callbacks, update values, and save configurations.
+- [Example.lua](Example.lua): complete four-tab example using the remote library loader.
+- [CustomMenu.lua](CustomMenu.lua): compact example using `MakeWindow`, `MakeTab`, and controls added directly to a tab.
+- [Demo.lua](Demo.lua): standalone showcase containing both library and example.
+- [Cello.lua](Cello.lua): the library source returning the Cello table.
+- [Documentation](DOCUMENTATION.md): complete API and optional standard Studio installation.
+
+## Controls
+
+`AddButton` · `AddToggle` · `AddSlider` · `AddDropdown` · `AddKeybind` · `AddTextbox` · `AddColorPicker` · `AddLabel`
+
+Value controls support `Control:Get()` and `Control:Set(Value, Silent)`. Every saved control has a unique `Id`. Windows support notifications, accent/opacity/blur/scale changes, configuration export/import, and explicit destruction.
+
+## Familiar scripting API, original Cello design
+
+```lua
+local Window = Cello:MakeWindow({ Name = "My Script" })
+local Tab = Window:MakeTab({ Name = "Main" })
+Tab:AddToggle({ Name = "Enabled", Default = false,
+    Callback = function(Value) print(Value) end,
+})
+```
+
+`MakeWindow` and `MakeTab` are shorthand for `CreateWindow` and `AddTab`. Direct tab controls go into a General card on the left. Use `Tab:AddSection({Name = "Appearance", Column = 2})` for a card on the right. The existing glassy window, cello logo, sidebar, and controls keep the same design.
+
+`Id` is optional: Cello generates one when omitted. Supply a stable `Id` (or `Flag`) when saving settings across script edits. This is a familiar construction pattern, not a claim of complete Orion API compatibility.
+
+## Runtime and rendering
+
+The remote snippets require a Roblox client runtime that provides `loadstring` and `game:HttpGet`. Ordinary Roblox LocalScripts use the ModuleScript route in the documentation. The library mounts to PlayerGui and does not use CoreGui, filesystem APIs, or game-specific features.
+
+The preview is a generated visual concept. Roblox glass is approximated with transparent Frames, gradients, and strokes; optional BlurEffect softens the whole 3D world. No Studio rendering test has been performed. Luau compilation and automated behavior checks pass; see [validation](VALIDATION.md).
+
+## Development
+
+After editing `Cello.lua` or `Example.client.lua`, run `./build.ps1` to regenerate `Demo.lua` and `Example.lua`. On Windows, run `./verify.ps1 -LuauDirectory C:/path/to/luau` with the official Luau CLI tools.
+
+The loading pattern is comparable to collections such as [Roblox-Scripting-UI](https://github.com/ro0ti/Roblox-Scripting-UI). Cello's implementation is original; no third-party UI library code is included.
+
+MIT license. See [LICENSE](LICENSE).
