@@ -17,7 +17,7 @@ This requires a client runtime providing `loadstring` and `game:HttpGet`. Ordina
 ```lua
 local Window = Cello:MakeWindow({
     Name = "My Cello Panel", Accent = Color3.fromRGB(232, 35, 255),
-    Opacity = 0.70, BackdropDim = 0.18, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
+    Opacity = 0.70, BackdropDim = 0.90, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
     CloseCallback = function() print("Panel closed") end,
 })
 ```
