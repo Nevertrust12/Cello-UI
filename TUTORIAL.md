@@ -106,7 +106,7 @@ Window:LoadConfig(Saved)
 
 - [Example.lua](Example.lua) is the full script example. It remotely loads the library; `Demo.lua` bundles the library and example together.
 - Loader URLs follow `main`. Replace `main` with a reviewed commit SHA for a fixed version.
-- If `loadstring` or `HttpGet` is unavailable, use the standard [Studio ModuleScript setup](DOCUMENTATION.md#tutorial-use-in-a-normal-roblox-experience).
+- If `loadstring` or `HttpGet` is unavailable, use the standard [Studio ModuleScript setup](STUDIO.md#tutorial-use-in-a-normal-roblox-experience).
 - BlurEffect affects the whole 3D world. Disable blur for transparent panels over a sharp scene.
 - Keybinds pause while typing and while the window is hidden. Escape cancels key capture.
 - Landscape works best on small screens; Cello scales the two-column layout down to fit.

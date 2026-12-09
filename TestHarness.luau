@@ -86,7 +86,7 @@ function Instance.new(class)
 end
 local playerGui=Instance.new("PlayerGui")
 local player=Instance.new("Player"); playerGui.Parent=player
-local UIS = {InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),GetFocusedTextBox=function() return nil end}
+local UIS = {InputBegan=signal(),InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end}
 local client=true
 local TweenService={Create=function(_,object,info,props)
     return {Play=function() for k,v in pairs(props) do object[k]=v end end}
@@ -199,4 +199,58 @@ check(short._controls.StableFlag==flagged,"Flag alias")
 rejects(function() direct:AddToggle({Flag="StableFlag"}) end,"duplicate Flag rejected")
 short:Destroy(); check(short._destroyed,"short-form cleanup")
 print("PASS: " .. count .. " total behavior assertions including reusable API")
+local closed=0
+local api=Cello:MakeWindow({Name="API test",CloseCallback=function() closed+=1 end})
+local apiTab=api:MakeTab({Name="Controls"})
+local value=apiTab:AddToggle({Flag="enabled",Default=false})
+value:Set(true,true); check(Cello.Flags.enabled.Value==true,"Flags Value updates silently")
+local transient=apiTab:AddToggle({Flag="transient",Default=true,Save=false})
+check(api:GetConfig().Values.transient==nil,"Save false excluded from config")
+local colorValue
+local picker=apiTab:AddColorpicker({Flag="color",Default=Color3.fromRGB(2,3,4),Callback=function(v) colorValue=v end})
+picker:Set(Color3.fromRGB(5,6,7))
+check(typeof(colorValue)=="Color3" and colorValue:ToHex()=="050607","Colorpicker callback type")
+check(picker:Get():ToHex()=="050607" and picker.Value:ToHex()=="050607","Colorpicker Get and Value")
+check(api:GetConfig().Values.color=="050607","Colorpicker config serializes hex")
+local counter=apiTab:AddSlider({Flag="count",Min=0,Max=10,Increment=0.5,ValueName="units"})
+counter:Set(1.3); check(counter:Get()==1.5,"Increment alias")
+local label=apiTab:AddLabel("Old"); label:Set("New"); check(label:Get()=="New","Label Set")
+local paragraph=apiTab:AddParagraph("Heading","Body"); paragraph:Set("Updated","Details")
+check(findText(paragraph.Instance,"Details")~=nil,"Paragraph Set")
+local choices=apiTab:AddDropdown({Flag="choice",Options={"One","Two"},Default="Two"})
+choices:Refresh({"Three"},false); choices:Set("Three"); check(choices:Get()=="Three","Dropdown append")
+choices:Refresh({"Four","Five"},true); check(choices:Get()=="Four","Dropdown replace fallback")
+rejects(function() choices:Set("One") end,"replaced option rejected")
+rejects(function() choices:Refresh({},true) end,"empty refresh rejected")
+check(choices:Get()=="Four","invalid refresh preserves selection")
+local pressCount=0
+local press=apiTab:AddBind({Flag="press",Default=Enum.KeyCode.H,Callback=function() pressCount+=1 end})
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.H},false)
+check(pressCount==1,"AddBind press callback")
+check(press:Get()==Enum.KeyCode.H and press.Value==Enum.KeyCode.H,"Bind Get and Value")
+press:Set(Enum.KeyCode.J); check(press.Value==Enum.KeyCode.J,"Bind Set")
+local holdEvents={}
+local holdControl=apiTab:AddBind({Flag="hold",Default=Enum.KeyCode.K,Hold=true,Callback=function(v) table.insert(holdEvents,v) end})
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.K},false)
+UIS.InputEnded:Fire({KeyCode=Enum.KeyCode.K},false)
+check(#holdEvents==2 and holdEvents[1]==true and holdEvents[2]==false,"hold press and release")
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.K},false)
+api:SetVisible(false)
+check(holdEvents[4]==false,"hide releases held key")
+api:SetVisible(true)
+UIS.InputBegan:Fire({KeyCode=Enum.KeyCode.K},false)
+UIS.WindowFocusReleased:Fire()
+check(holdEvents[6]==false,"focus loss releases held key")
+local field=apiTab:AddTextbox({Name="Clearing field",TextDisappear=true})
+local inputRow=findText(apiTab.Page,"Clearing field").Parent
+local inputBox
+for _,child in ipairs(inputRow._children) do if child.ClassName=="TextBox" then inputBox=child end end
+inputBox.Text="Typed"; inputBox.FocusLost:Fire()
+check(field:Get()=="Typed" and inputBox.Text=="","TextDisappear clears display after commit")
+Cello:MakeNotification({Name="Test",Content="Notification",Time=1})
+check(api._toast.Visible and api._toastText.Text=="Test — Notification","MakeNotification")
+check(Cello:Init()==Cello,"Init refreshes layout and returns library")
+Cello:Destroy(); check(closed==1 and api._destroyed,"library Destroy and CloseCallback")
+check(next(Cello.Flags)==nil and next(Cello._windows)==nil,"library state cleared")
+print("PASS: " .. count .. " total assertions including Orion-style helpers")
 

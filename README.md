@@ -44,11 +44,13 @@ Section:AddSlider({
 - [CustomMenu.lua](CustomMenu.lua): compact example using `MakeWindow`, `MakeTab`, and controls added directly to a tab.
 - [Demo.lua](Demo.lua): standalone showcase containing both library and example.
 - [Cello.lua](Cello.lua): the library source returning the Cello table.
-- [Documentation](DOCUMENTATION.md): complete API and optional standard Studio installation.
+- [API documentation](DOCUMENTATION.md): Orion-style per-control examples, flags, notifications, binds, and configs.
+- [UI-only showcase](UIOnlyExample.lua): complete reusable-library example preserving the Cello design.
+- [Studio setup](STUDIO.md): optional ModuleScript installation for standard Roblox gameplay.
 
 ## Controls
 
-`AddButton` · `AddToggle` · `AddSlider` · `AddDropdown` · `AddKeybind` · `AddTextbox` · `AddColorPicker` · `AddLabel`
+`AddButton` · `AddToggle` · `AddSlider` · `AddDropdown` · `AddKeybind` / `AddBind` · `AddTextbox` · `AddColorPicker` / `AddColorpicker` · `AddLabel` · `AddParagraph`
 
 Value controls support `Control:Get()` and `Control:Set(Value, Silent)`. Every saved control has a unique `Id`. Windows support notifications, accent/opacity/blur/scale changes, configuration export/import, and explicit destruction.
 

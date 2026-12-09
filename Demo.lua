@@ -1,9 +1,8 @@
--- Put Cello.lua in a ReplicatedStorage ModuleScript named Cello.
--- Put this file in a LocalScript under StarterPlayer > StarterPlayerScripts.
+-- Cello UI: standalone library and showcase bundle.
 local Cello = (function()
--- Cello UI v1.0.0 | MIT | https://github.com/Nevertrust12/Cello-UI
+-- Cello UI v1.1.0 | MIT | https://github.com/Nevertrust12/Cello-UI
 -- Single-file client library: require(ModuleScript) or loadstring(source)().
-local Cello = { Version = "1.0.0" }
+local Cello = { Version = "1.1.0", Flags = {}, _windows = {} }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -120,7 +119,8 @@ function Cello:CreateWindow(options)
         Opacity = math.clamp(options.Opacity or 0.70, 0.15, 1), Animations = true,
         ToggleKey = options.ToggleKey or Enum.KeyCode.RightShift, _connections = {},
         _painters = {}, _glassFrames = {}, _controls = {}, _tabs = {}, _destroyed = false,
-        _visible = true, _blurEnabled = options.Blur ~= false, _blurSize = 18, _scale = 1 }, Window)
+        _visible = true, _blurEnabled = options.Blur ~= false, _blurSize = 18, _scale = 1,
+        Flags = {}, _closeCallback = options.CloseCallback }, Window)
     self.Gui = new("ScreenGui", { Name = options.Name or "CelloUI", ResetOnSpawn = false,
         DisplayOrder = options.DisplayOrder or 30, ZIndexBehavior = Enum.ZIndexBehavior.Sibling },
         options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui"))
@@ -186,6 +186,9 @@ function Cello:CreateWindow(options)
         if self._slider and (input == self._slider.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
             self._slider = nil
         end
+        for _,control in pairs(self._controls) do
+            if control._heldKey == input.KeyCode and control._release then control._release() end
+        end
     end)
     self:_connect(UIS.InputBegan,function(input,processed)
         if self._capture and input.UserInputType == Enum.UserInputType.Keyboard then
@@ -197,10 +200,16 @@ function Cello:CreateWindow(options)
         if input.KeyCode == self.ToggleKey then self:SetVisible(not self._visible); return end
         if not self._visible then return end
         for _,control in pairs(self._controls) do
-            if control.Kind == "Keybind" and control.Get() == input.KeyCode.Name then callback(control._onPressed,input.KeyCode) end
+            if control.Kind == "Keybind" and control._read() == input.KeyCode.Name then callback(control._onPressed,input.KeyCode) end
         end
     end)
+    self:_connect(UIS.WindowFocusReleased,function()
+        self._slider, drag = nil, nil
+        self:_releaseBinds()
+    end)
     self:_connect(self.Gui.Destroying,function() self:Destroy() end)
+    Cello._windows[self] = true
+    Cello._currentWindow, Cello.Flags = self, self.Flags
     self:_fit()
     return self
 end
@@ -227,7 +236,13 @@ function Window:SetVisible(visible)
     self.Root.Visible, self._reopen.Visible = self._visible, not self._visible
     self._blur.Enabled = self._visible and self._blurEnabled
     self._slider = nil
+    if not self._visible then self:_releaseBinds() end
     if self._capture then self._capture.refresh(); self._capture = nil end
+end
+function Window:_releaseBinds()
+    for _,control in pairs(self._controls) do
+        if control._release then control._release() end
+    end
 end
 function Window:SetAccent(color)
     assert(typeof(color) == "Color3", "Accent must be Color3")
@@ -260,11 +275,16 @@ end
 function Window:Destroy()
     if self._destroyed then return end
     self._destroyed = true
+    self:_releaseBinds()
     for _,connection in ipairs(self._connections) do connection:Disconnect() end
     self._blur:Destroy(); self.Gui:Destroy()
     self._slider, self._capture = nil, nil
     table.clear(self._connections); table.clear(self._painters); table.clear(self._controls)
     table.clear(self._glassFrames); table.clear(self._tabs)
+    table.clear(self.Flags)
+    Cello._windows[self] = nil
+    if Cello._currentWindow == self then Cello._currentWindow = nil; Cello.Flags = {} end
+    callback(self._closeCallback)
 end
 function Window:SelectTab(name)
     local found
@@ -336,19 +356,23 @@ function Section:_control(options, kind, initial, validate, render)
     assert(type(id) == "string" and #id > 0,"Control Id must be a nonempty string")
     assert(not window._controls[id],"Duplicate control Id: " .. id)
     local value = validate(initial)
-    local control = { Kind = kind }
+    local control = { Kind = kind, Value = value, _save = options.Save ~= false }
     control.Get = function() return value end
+    control._read = control.Get
     control.Set = function(first, second, third)
         assert(not window._destroyed,"Window destroyed")
         local input, silent = first,second
         if first == control then input,silent = second,third end
         local nextValue = validate(input)
         local changed = value ~= nextValue
-        value = nextValue; render(value)
+        value = nextValue
+        control.Value = control._valueTransform and control._valueTransform(value) or value
+        render(value)
         if changed and not silent then callback(options.Callback,value) end
     end
     control._validate, control._render = validate, function() render(value) end
     window._controls[id] = control
+    window.Flags[id] = control
     render(value)
     return control
 end
@@ -356,7 +380,29 @@ function Section:AddLabel(value)
     local row = self:_row("Label",48)
     local label = text(row,tostring(value),UDim2.new(),UDim2.fromScale(1,1),12,MUTED)
     label.TextWrapped, label.TextTruncate = true,Enum.TextTruncate.None
-    return label
+    local handle = { Instance = label }
+    handle.Get = function() return label.Text end
+    handle.Set = function(first,second)
+        assert(not self.Window._destroyed,"Window destroyed")
+        label.Text = tostring(first == handle and second or first)
+    end
+    return handle
+end
+function Section:AddParagraph(title, content)
+    local row = self:_row("Paragraph",0)
+    row.AutomaticSize = Enum.AutomaticSize.Y
+    local heading = text(row,tostring(title),UDim2.new(),UDim2.new(1,0,0,22),13)
+    heading.Font = Enum.Font.GothamMedium
+    local body = text(row,tostring(content),UDim2.fromOffset(0,26),UDim2.new(1,0,0,0),12,MUTED)
+    body.AutomaticSize,body.TextWrapped,body.TextTruncate = Enum.AutomaticSize.Y,true,Enum.TextTruncate.None
+    local handle = { Instance = row }
+    handle.Set = function(first,second,third)
+        assert(not self.Window._destroyed,"Window destroyed")
+        local name,description = first,second
+        if first == handle then name,description = second,third end
+        heading.Text,body.Text = tostring(name),tostring(description or "")
+    end
+    return handle
 end
 function Section:AddButton(options)
     local row = self:_row("Button",36)
@@ -383,7 +429,8 @@ function Section:AddToggle(options)
     return control
 end
 function Section:AddSlider(options)
-    local min,max,step = options.Min or 0,options.Max or 100,options.Step or 1
+    local min,max,step = options.Min or 0,options.Max or 100,options.Step or options.Increment or 1
+    local suffix = options.Suffix or (options.ValueName and (" " .. tostring(options.ValueName))) or ""
     assert(finite(min) and finite(max) and max > min and finite(step) and step > 0,"Invalid slider range")
     local row = self:_row("Slider",62)
     text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,-72,0,24))
@@ -405,9 +452,12 @@ function Section:AddSlider(options)
     local control = self:_control(options,"Slider",options.Default or min,validate,function(v)
         local alpha = (v-min)/(max-min)
         fill.Size,knob.Position = UDim2.fromScale(alpha,1),UDim2.fromScale(alpha,0.5)
-        valueLabel.Text = string.format("%.3f",v):gsub("0+$",""):gsub("%.$","") .. (options.Suffix or "")
+        valueLabel.Text = string.format("%.3f",v):gsub("0+$",""):gsub("%.$","") .. suffix
     end)
-    self.Window:_paint(function() fill.BackgroundColor3 = self.Window.Accent; knob.BackgroundColor3 = self.Window.Accent end)
+    self.Window:_paint(function()
+        fill.BackgroundColor3 = options.Color or self.Window.Accent
+        knob.BackgroundColor3 = options.Color or self.Window.Accent
+    end)
     self.Window:_connect(minus.Activated,function() control.Set(control.Get()-step) end)
     self.Window:_connect(plus.Activated,function() control.Set(control.Get()+step) end)
     self.Window:_connect(hit.InputBegan,function(input)
@@ -438,10 +488,37 @@ function Section:AddDropdown(options)
         menu.Visible = not menu.Visible
         row.Size = UDim2.new(1,0,0,menu.Visible and (70+math.min(#values*34,170)) or 60)
     end)
-    for _,v in ipairs(values) do
-        local item = button(menu,v,UDim2.new(),UDim2.new(1,-4,0,30))
-        self.Window:_connect(item.Activated,function() control.Set(v) end)
+    local buttons,links = {},{}
+    local function rebuild()
+        for _,link in ipairs(links) do link:Disconnect() end
+        for _,item in ipairs(buttons) do item:Destroy() end
+        table.clear(buttons); table.clear(links)
+        menu.Size = UDim2.new(1,0,0,math.min(#values*34,170))
+        menu.CanvasSize = UDim2.fromOffset(0,#values*34)
+        for _,v in ipairs(values) do
+            local item = button(menu,v,UDim2.new(),UDim2.new(1,-4,0,30))
+            table.insert(buttons,item)
+            table.insert(links,self.Window:_connect(item.Activated,function() control.Set(v) end))
+        end
     end
+    control.Refresh = function(first,second,third)
+        assert(not self.Window._destroyed,"Window destroyed")
+        local incoming,replace = first,second
+        if first == control then incoming,replace = second,third end
+        assert(type(incoming) == "table","Refresh expects an options array")
+        local nextValues = replace and {} or table.clone(values)
+        local nextSeen = {}
+        for _,v in ipairs(nextValues) do nextSeen[v] = true end
+        for _,v in ipairs(incoming) do
+            assert(type(v) == "string","Dropdown options must be strings")
+            if not nextSeen[v] then table.insert(nextValues,v); nextSeen[v] = true end
+        end
+        assert(#nextValues > 0,"Dropdown needs at least one option")
+        values,seen = nextValues,nextSeen
+        rebuild(); collapse()
+        control.Set(seen[control.Get()] and control.Get() or values[1])
+    end
+    rebuild()
     return control
 end
 function Section:AddKeybind(options)
@@ -478,6 +555,7 @@ function Section:AddTextbox(options)
     self.Window:_connect(box.FocusLost,function()
         local ok = pcall(control.Set,box.Text)
         if not ok then control._render(); self.Window:Notify("Text exceeds the field limit.") end
+        if ok and options.TextDisappear then box.Text = "" end
     end)
     return control
 end
@@ -508,9 +586,45 @@ function Section:AddColorPicker(options)
     self.Window:_connect(swatch.Activated,function() index = index % #palette + 1; control.Set(palette[index]) end)
     return control
 end
+function Section:AddColorpicker(options)
+    local settings = table.clone(options)
+    settings.Callback = options.Callback and function(hex) options.Callback(Color3.fromHex(hex)) end or nil
+    local control = self:AddColorPicker(settings)
+    control._valueTransform = Color3.fromHex
+    control.Get = function() return Color3.fromHex(control._read()) end
+    control.Value = control.Get()
+    return control
+end
+function Section:AddBind(options)
+    local settings = table.clone(options)
+    settings.Callback,settings.OnPressed = nil,nil
+    local control = self:AddKeybind(settings)
+    local originalSet = control.Set
+    control._valueTransform = function(name) return Enum.KeyCode[name] end
+    control.Get = function() return Enum.KeyCode[control._read()] end
+    control.Value = control.Get()
+    control._release = function()
+        if control._heldKey then
+            control._heldKey = nil
+            callback(options.Callback,false)
+        end
+    end
+    control.Set = function(...)
+        control._release()
+        return originalSet(...)
+    end
+    control._onPressed = function(key)
+        if options.Hold then
+            if not control._heldKey then control._heldKey = key; callback(options.Callback,true) end
+        else
+            callback(options.Callback)
+        end
+    end
+    return control
+end
 function Window:GetConfig()
     local values = {}
-    for id,control in pairs(self._controls) do values[id] = control.Get() end
+    for id,control in pairs(self._controls) do if control._save then values[id] = control._read() end end
     return { Version = 1, Values = values }
 end
 function Window:ExportConfig()
@@ -537,15 +651,31 @@ function Cello:MakeWindow(options)
 end
 Window.MakeTab = Window.AddTab
 for _,methodName in ipairs({ "AddButton", "AddToggle", "AddSlider", "AddDropdown",
-    "AddKeybind", "AddTextbox", "AddColorPicker", "AddLabel" }) do
+    "AddKeybind", "AddBind", "AddTextbox", "AddColorPicker", "AddColorpicker", "AddLabel", "AddParagraph" }) do
     local method = methodName
-    Tab[method] = function(self, options)
+    Tab[method] = function(self, ...)
         assert(not self.Window._destroyed,"Window destroyed")
         if not self._defaultSection then
             self._defaultSection = self:AddSection({ Name = "General", Column = 1 })
         end
-        return Section[method](self._defaultSection, options)
+        return Section[method](self._defaultSection, ...)
     end
+end
+function Cello:MakeNotification(options)
+    local window = self._currentWindow
+    assert(window and not window._destroyed,"Create a Cello window before showing notifications")
+    options = options or {}
+    local message = tostring(options.Content or "")
+    if options.Name then message = tostring(options.Name) .. " — " .. message end
+    window:Notify(message,options.Time)
+end
+function Cello:Init()
+    assert(self._currentWindow and not self._currentWindow._destroyed,"Create a Cello window before Init")
+    for window in pairs(self._windows) do window:_fit() end
+    return self
+end
+function Cello:Destroy()
+    for window in pairs(table.clone(self._windows)) do window:Destroy() end
 end
 return Cello
 

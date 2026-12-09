@@ -1,218 +1,182 @@
-# Cello UI
+# Cello Library
 
-A single-file, glass-style Roblox GUI library with an asset-free cello logo, magenta accents, sidebar navigation, two-column cards, and reusable controls.
+Version 1.1.0. An original glassy Lua UI library with a familiar construction API inspired by [Orion's documentation](https://github.com/jensonhirst/Orion/blob/main/Documentation.md). Cello keeps its cello logo, magenta accents, sidebar, and two-column glass cards.
 
-![Cello visual concept](concept.png)
+This page describes implemented Cello methods, not complete Orion compatibility. The remote examples load this repository's main branch; replace main with a reviewed commit SHA to pin a fixed version.
 
-**The image is a design concept, not an engine screenshot.** The implementation uses layered translucent Frames, gradient reflections, UIStroke borders, and an optional BlurEffect. Roblox's BlurEffect softens the entire 3D world, not just the rectangle behind a panel. It does not blur other GUI layers. Rendering quality can change the blur's appearance.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `Cello.lua` | Dependency-free library returning the Cello table |
-| `Example.client.lua` | Full four-tab example for a standard Roblox LocalScript |
-| `Demo.lua` | Library and example bundled together; returns the created window |
-| `Loader.lua` | Loads the bundled demo in a compatible client runtime |
-| `concept.png` | Approved visual direction |
-| `LICENSE` | MIT license |
-| `build.ps1` | Regenerates the standalone demo after source changes |
-| `verify.ps1`, `TestHarness.luau` | Reproducible Luau compiler and behavior checks |
-
-## Quick loadstring demo
-
-This form requires a Roblox **client runtime that already exposes both `loadstring` and `game:HttpGet`**. These are not both available in a standard Roblox LocalScript. The library itself uses ordinary PlayerGui and Roblox services; it does not require filesystem APIs or CoreGui access.
+## Loading the library
 
 ```lua
-local window = loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Demo.lua"
-))()
+local Cello = loadstring(game:HttpGet("https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Cello.lua"))()
 ```
 
-To load only the library and build your own menu:
+This requires a client runtime providing `loadstring` and `game:HttpGet`. Ordinary Roblox LocalScripts use a ModuleScript and `require`; see [Studio setup](STUDIO.md#tutorial-use-in-a-normal-roblox-experience).
+
+## Creating a window
 
 ```lua
-local Cello = loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Cello.lua"
-))()
-local window = Cello:CreateWindow({ Title = "My Cello Menu" })
-local tab = window:AddTab({ Name = "Home", Description = "My game settings" })
-local section = tab:AddSection({ Name = "Preferences" })
-section:AddToggle({
-    Id = "showHints", Name = "Show hints", Default = true,
-    Callback = function(enabled) print("Show hints:", enabled) end,
+local Window = Cello:MakeWindow({
+    Name = "My Cello Panel", Accent = Color3.fromRGB(232, 35, 255),
+    Opacity = 0.70, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
+    CloseCallback = function() print("Panel closed") end,
 })
 ```
 
-The URLs above follow `main` and receive future changes. For a fixed build, replace `main` with a reviewed commit SHA. `Loader.lua` adds explicit client and compiler checks around the same demo.
+Name supplies the title. Opacity is clamped to 0.15–1. Blur enables world blur. RightShift toggles visibility by default. Closing invokes CloseCallback once. `CreateWindow({Title = ...})` is also supported.
 
-## Tutorial: use in a normal Roblox experience
-
-### Materials
-
-- Roblox Studio and an experience you can edit.
-- `Cello.lua` and `Example.client.lua` from this repository.
-- Explorer, Properties, and Output visible in Studio.
-
-### Steps
-
-1. In **ReplicatedStorage**, insert a **ModuleScript** and name it **Cello**.
-2. Open it, remove its default contents, and paste the complete contents of `Cello.lua`.
-3. Under **StarterPlayer > StarterPlayerScripts**, insert a **LocalScript** named **CelloDemo**.
-4. Paste the complete contents of `Example.client.lua` into that LocalScript.
-5. Press **Play**. The example opens on the Display tab.
-6. Drag the title bar to move it. Press **RightShift** or the minus button to hide it. Press RightShift again or tap the **Cello** button to reopen it. The close button destroys it.
-7. Change panel opacity, accent color, blur strength, and scale. Click the accent swatch to cycle presets, or type a six-digit hex color and leave the field.
-8. On **Settings**, use **Save session settings**, change some controls, and then **Restore session settings**. To transfer settings across sessions, use the JSON export/import field.
-9. Replace the demonstration callbacks with your own game behavior. The Audio and Player examples only report preference changes; they do not change sounds or character properties automatically.
-
-This ModuleScript route needs neither HTTP requests nor `LoadStringEnabled`. Standard Roblox `loadstring` is server-only when enabled; enabling it does not add it to LocalScripts. A server cannot run this interactive client GUI for a player by evaluating the demo. Use the LocalScript setup above for published experiences.
-
-## Build a menu
-
-Use this in a LocalScript after installing the Cello ModuleScript:
+## Creating tabs and sections
 
 ```lua
-local Cello = require(game:GetService("ReplicatedStorage"):WaitForChild("Cello"))
-local window = Cello:CreateWindow({
-    Title = "Cello UI",
-    Accent = Color3.fromRGB(232, 35, 255),
-    Opacity = 0.70, -- opacity, not transparency: 0.15 through 1
-    Blur = true,
-    ToggleKey = Enum.KeyCode.RightShift,
-})
+local Tab = Window:MakeTab({ Name = "Main", Description = "My preferences" })
+local Left = Tab:AddSection({ Name = "Controls", Column = 1 })
+local Right = Tab:AddSection({ Name = "Display", Column = 2 })
+```
 
-local tab = window:AddTab({ Name = "Display", Description = "Interface & visuals" })
-local left = tab:AddSection({ Name = "Display", Column = 1 })
-local right = tab:AddSection({ Name = "Appearance", Column = 2 })
+Tab names must be unique. Columns 1 and 2 are left and right. Add controls to a section using the methods below. Those methods also work directly on Tab, where a General card is created automatically on the left.
 
-local hints = left:AddToggle({
-    Id = "hints", Name = "Show hints", Default = true,
-    Callback = function(value) print("Hints:", value) end,
-})
+## Buttons
 
-left:AddSlider({
-    Id = "opacity", Name = "Panel opacity", Min = 15, Max = 100,
-    Step = 1, Default = 70, Suffix = "%",
-    Callback = function(value) window:SetOpacity(value / 100) end,
-})
-
-left:AddDropdown({
-    Id = "quality", Name = "Quality preference",
-    Options = { "Low", "Medium", "High" }, Default = "High",
-    Callback = function(value) print("Quality preference:", value) end,
-})
-
-left:AddColorPicker({
-    Id = "accent", Name = "Accent color", Default = "E823FF",
-    Callback = function(hex) window:SetAccent(Color3.fromHex(hex)) end,
-})
-
-right:AddKeybind({
-    Id = "notifyKey", Name = "Notification key", Default = Enum.KeyCode.F,
-    Callback = function(keyName) print("Bound to:", keyName) end,
-    OnPressed = function() window:Notify("Keybind pressed.") end,
-})
-
-right:AddTextbox({
-    Id = "nickname", Name = "Nickname", Default = "Player", MaxLength = 32,
-    Callback = function(value) print("Nickname:", value) end,
-})
-
-right:AddButton({ Name = "Toggle hints", Callback = function()
-    hints:Set(not hints:Get())
+```lua
+Left:AddButton({ Name = "Show message", Callback = function()
+    Cello:MakeNotification({ Name = "Cello", Content = "Button pressed", Time = 3 })
 end })
-right:AddLabel("Click a keybind and press a keyboard key. Escape cancels binding.")
 ```
 
-## API reference
+Button callbacks receive no argument. Control callbacks run asynchronously; errors appear in Output without breaking UI input.
 
-### Windows
-
-| Method | Behavior |
-| --- | --- |
-| `Cello:CreateWindow(options)` | Client-only; returns a window, mounts under LocalPlayer.PlayerGui by default |
-| `window:AddTab({Name, Description})` | Adds a unique sidebar tab; returns tab |
-| `window:SelectTab(name)` | Selects a previously added tab |
-| `window:SetVisible(boolean)` | Shows/hides the panel; restores a touch-friendly reopen button |
-| `window:SetAccent(Color3)` | Updates shared accents and logos |
-| `window:SetOpacity(number)` | Sets all glass surface opacity, clamped to 0.15–1 |
-| `window:SetBlur(boolean, strength?)` | Enables/disables this window's world blur; strength 0–56 |
-| `window:SetScale(number)` | Requested scale 0.5–1.5; reduced further when needed to fit the screen |
-| `window:Notify(text, seconds?)` | Shows the latest toast; defaults to 3 seconds |
-| `window:GetConfig()` | Returns `{Version = 1, Values = {...}}` |
-| `window:ExportConfig()` | Returns the config as a JSON string |
-| `window:LoadConfig(tableOrJson, silent?)` | Validates all known values before applying; ignores unknown IDs |
-| `window:Destroy()` | Disconnects library input listeners and destroys its GUI and blur |
-
-Additional window options: `Name`, `Parent` (a PlayerGui), and `DisplayOrder`. Set `window.Animations = false` for immediate control updates. Initial controls do not fire callbacks; callbacks run asynchronously when values change. Callback failures are reported in Output without breaking input handling.
-
-### Tabs and sections
+## Toggles
 
 ```lua
-local tab = window:AddTab({ Name = "Settings", Description = "Preferences" })
-local section = tab:AddSection({ Name = "General", Column = 2 })
+local Enabled = Left:AddToggle({
+    Name = "Preview enabled", Default = true, Flag = "previewEnabled",
+    Callback = function(Value) print("Preview:", Value) end,
+})
+Enabled:Set(false)
+print(Enabled:Get())
 ```
 
-Sections stack vertically within their selected column. Each tab scrolls. Dropdown options expand inline rather than covering other controls.
+Toggle callbacks receive a boolean. Defaults initialize without firing callbacks. `Set(Value, true)` updates silently.
 
-### Controls
-
-All value controls support `Name`, `Default`, and `Callback`. Supply a unique nonempty `Id` (or `Flag`) for stable saved settings; omitted IDs are generated. They return handles with `handle:Get()` and `handle:Set(value, silent?)`. `Set` validates values; silent updates skip callbacks. Defaults update the UI without invoking callbacks.
-
-| Method | Additional options / values |
-| --- | --- |
-| `section:AddToggle(options)` | Boolean |
-| `section:AddSlider(options)` | `Min`, `Max`, `Step`, `Suffix`; finite numbers, snapped to step and clamped |
-| `section:AddDropdown(options)` | Nonempty `Options` array of unique strings; value must match an option |
-| `section:AddKeybind(options)` | Keyboard KeyCode or key name; `Callback` gets key name, `OnPressed` gets KeyCode |
-| `section:AddTextbox(options)` | `Placeholder`, `MaxLength` in bytes (default 120); commits on focus loss |
-| `section:AddColorPicker(options)` | Color3 or six-digit hex; `Get` / `Callback` use uppercase hex without `#`; swatch cycles presets |
-| `section:AddButton({Name, Callback})` | Returns TextButton; no saved value or ID |
-| `section:AddLabel(text)` | Returns a wrapped TextLabel; intended for short notes |
-
-Keybinds do not fire while typing, when Roblox has processed the input, or while the window is hidden. A window toggle key takes priority over a matching action keybind. The capture control accepts keyboard keys; Escape cancels.
-
-## Configuration handling
+## Sliders
 
 ```lua
-local json = window:ExportConfig()
--- Store this string using your own persistence system.
-window:LoadConfig(json)       -- updates values and invokes changed callbacks
-window:LoadConfig(json, true) -- updates values without invoking callbacks
+local Radius = Left:AddSlider({
+    Name = "Preview radius", Min = 20, Max = 500, Default = 180,
+    Increment = 5, ValueName = "px", Flag = "previewRadius",
+    Callback = function(Value) print("Preview radius:", Value) end,
+})
+Radius:Set(200)
 ```
 
-The demo saves settings only in memory for the current session. Cello does not write local files or automatically create DataStores. For persistent settings in your own experience, send the preference values to a server script through your own RemoteEvent, validate them there, and store them with DataStoreService. Do not send executable code through a remote. A silent config load does not apply external game-side effects because callbacks are skipped.
+Values snap to Increment and clamp to the range. Step is an alternative to Increment. ValueName adds a unit; Suffix specifies exact suffix text. Optional Color supplies a Color3 for that slider.
 
-## Practical notes and troubleshooting
+## Color pickers
 
-| Symptom | Handling |
-| --- | --- |
-| `loadstring unavailable` / `HttpGet` error | Use the ModuleScript + LocalScript tutorial for normal Studio gameplay. |
-| `Cello UI must run on the client` | Move initialization to a LocalScript under StarterPlayerScripts. |
-| Waiting forever for `Cello` | Check the ModuleScript is named exactly `Cello` in ReplicatedStorage. |
-| No visible blur | Enable Blur and increase strength; device graphics quality can affect rendering. Another larger BlurEffect takes priority. |
-| Everything behind the menu is blurred | BlurEffect affects the 3D world globally. Disable it for transparency without world blur. |
-| UI too small on a phone | Use landscape; the desktop-style two-column layout scales down to fit rather than reflowing. |
-| Panel hidden | Press the current toggle key or tap the bottom-left Cello button. |
-| Panel closed using × | It was destroyed. Run the initialization again to create a new window. |
-| Callback fails | Check Output for `[Cello callback]`; callbacks must implement your game's own behavior. |
-| Config import rejected | Use Version 1, valid control IDs and values; invalid known values reject the load before any values change. |
-| Duplicate windows after rerunning | Keep the returned window and call `window:Destroy()` before rebuilding. |
+```lua
+local Accent = Right:AddColorpicker({
+    Name = "Accent", Default = Color3.fromRGB(232, 35, 255), Flag = "accent",
+    Callback = function(Value) Window:SetAccent(Value) end,
+})
+Accent:Set(Color3.fromRGB(56, 189, 248))
+```
 
-The asset-free logo uses small line segments. The controls use standard Roblox Instances and need no image upload. The UI survives character respawns until destroyed. Each window owns its own BlurEffect and removes only that effect on cleanup.
+AddColorpicker uses Color3 for Callback, Get, and Value. Click the swatch to cycle presets or type a six-digit hex color. Set accepts Color3 or hex. The original AddColorPicker spelling returns uppercase hex strings instead. Both variants serialize colors as hex in configs.
 
-## Validation
+## Text fields
 
-The source is designed for client use. Luau compilation and automated behavior checks are recorded in `VALIDATION.md`. No connected Roblox Studio was available during authoring, so engine rendering and device testing remain separate from those checks.
+```lua
+local Profile = Left:AddTextbox({
+    Name = "Profile", Default = "My profile", MaxLength = 40,
+    TextDisappear = false, Flag = "profile",
+    Callback = function(Value) print("Profile:", Value) end,
+})
+Profile:Set("Second profile")
+```
 
-## Roblox references
+Fields commit on focus loss. MaxLength counts bytes. TextDisappear clears the displayed field after a successful user commit, retaining the committed Get and Value.
 
-- [ServerScriptService.LoadStringEnabled](https://create.roblox.com/docs/reference/engine/classes/ServerScriptService#LoadStringEnabled)
-- [Script capabilities: loadstring is server-only](https://create.roblox.com/docs/scripting/capabilities)
-- [BlurEffect behavior](https://create.roblox.com/docs/reference/engine/classes/BlurEffect)
-- [UI size modifiers](https://create.roblox.com/docs/ui/size-modifiers)
+## Keyboard bindings
 
-## License
+```lua
+local Action = Right:AddBind({
+    Name = "Preview action", Default = Enum.KeyCode.F, Hold = false, Flag = "actionKey",
+    Callback = function() Window:Notify("Preview action pressed") end,
+})
+Action:Set(Enum.KeyCode.G)
+Right:AddBind({
+    Name = "Hold preview", Default = Enum.KeyCode.Q, Hold = true, Flag = "holdKey",
+    Callback = function(IsHeld) print("Preview key held:", IsHeld) end,
+})
+```
 
-MIT. See [LICENSE](LICENSE).
+Press bindings invoke Callback without an argument. Hold bindings send true on press and false on release. Get and Value return a keyboard KeyCode. Click the control to rebind; Escape cancels. Bindings pause while typing or hidden. Hiding or losing focus releases held binds. Mouse-button binds are not included.
+
+AddKeybind remains available with `Callback(keyName)` for rebinding and `OnPressed(KeyCode)` for pressing; its Get and Value return the key name string.
+
+## Dropdowns
+
+```lua
+local Mode = Left:AddDropdown({
+    Name = "Preview mode", Options = { "Circle", "Square" }, Default = "Circle", Flag = "mode",
+    Callback = function(Value) print("Preview mode:", Value) end,
+})
+Mode:Set("Square")
+Mode:Refresh({ "Minimal", "Expanded" }, true)
+Mode:Refresh({ "Compact" }, false)
+```
+
+Refresh with true replaces options; false appends new unique strings. A valid selection is preserved. Otherwise the first option is selected and its callback runs. Empty replacement lists are rejected. Menus expand inline.
+
+## Labels and paragraphs
+
+```lua
+local Status = Right:AddLabel("Ready")
+Status:Set("Updated")
+local Details = Right:AddParagraph("Preview state", "Preferences are local")
+Details:Set("Preview state", "The local preferences changed")
+```
+
+Labels return Set, Get, and Instance. Paragraphs return Set and Instance and grow for wrapped text.
+
+## Notifications
+
+```lua
+Cello:MakeNotification({ Name = "Saved", Content = "Settings saved in this session", Time = 3 })
+Window:Notify("Short message", 3)
+```
+
+Library notifications use the most recently created active window. Only the newest toast is displayed. Notification images are not implemented.
+
+## Flags and configurations
+
+```lua
+print(Window.Flags.previewEnabled.Value)
+print(Cello.Flags.previewRadius.Value)
+local Saved = Window:ExportConfig()
+Window:LoadConfig(Saved)
+```
+
+Flag and Id identify controls. Omitted identifiers are generated; stable explicit IDs make settings portable across script edits. Window.Flags belongs to that window; Cello.Flags points to the most recently created window. Value updates even when Set is silent.
+
+ExportConfig returns JSON; GetConfig returns a Lua table. Set `Save = false` to exclude a value control. Other value controls are included by default. LoadConfig accepts either format. Its optional second argument true skips callbacks. Invalid known values reject the load before applying values; unknown IDs are ignored.
+
+Persistence is explicit: store the JSON yourself. The preview saves only in session memory. Cello does not implement executor file saving, ConfigFolder, premium gates, or Orion intro screens.
+
+## Initialization and cleanup
+
+```lua
+Cello:Init()
+Window:SetVisible(false)
+Window:SetVisible(true)
+Window:SelectTab("Main")
+```
+
+Controls are created immediately. Init is optional; it checks that a window exists and refreshes sizing. Use `Window:Destroy()` to remove one window and its input listeners and owned blur. Use `Cello:Destroy()` to remove all windows created by this library instance. Destroy old windows before rebuilding.
+
+## Complete UI-only example
+
+- [UIOnlyExample.lua](UIOnlyExample.lua): reusable-library version.
+- [UIOnly.lua](UIOnly.lua): standalone bundle.
+- [UIOnly.client.lua](UIOnly.client.lua): Studio LocalScript version.
+
+The showcase preserves Cello's design and demonstrates local preferences, appearance controls, hold-key state, and session configs. It contains no player targeting, remote-call hooks, or teleport execution. The concept image is generated; engine rendering still needs a Studio Play check.

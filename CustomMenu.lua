@@ -1,5 +1,5 @@
 -- Reusable Cello library example. The library keeps the original glassy design.
--- Remote URL becomes available after the repository is published.
+-- Loads the library from this repository's main branch.
 local Cello = loadstring(game:HttpGet("https://raw.githubusercontent.com/Nevertrust12/Cello-UI/main/Cello.lua"))()
 
 local Window = Cello:MakeWindow({ Name = "My Cello Script" })
