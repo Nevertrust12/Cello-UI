@@ -1,12 +1,12 @@
 # Cello UI Library
 
-A glassy Roblox scripting UI library. Load Cello, create a window, then add your own tabs and controls through its API.
+Cello v1.3.0 is a glassy Roblox UI library. Load Cello, create a window, then add your own tabs and controls through its API.
 
 ![Cello UI visual concept](concept.png)
 
 Smoked glass panels · magenta accents · cello logo · two-column sections · draggable window · mouse and touch input
 
-On narrow screens, swipe across the tabs and scroll down through the stacked cards. On wider screens, use the sidebar and two-column layout.
+The Luma showcase opens to the Display tab. The visible window adds an 18% black tint behind the menu, independently of optional world blur. On narrow screens, swipe across the tabs and scroll down through the stacked cards. On wider screens, use the sidebar and two-column layout.
 
 ## Load the showcase
 
@@ -45,6 +45,7 @@ Section:AddSlider({
 - [Example.lua](Example.lua): complete four-tab example using the remote library loader.
 - [CustomMenu.lua](CustomMenu.lua): compact example using `MakeWindow`, `MakeTab`, and controls added directly to a tab.
 - [Demo.lua](Demo.lua): standalone showcase containing both library and example.
+- [Cello-Studio-Preview.rbxlx](Cello-Studio-Preview.rbxlx): downloadable Studio place. Open the file in Roblox Studio and press **Play** to see the Luma menu in a sample scene.
 - [Cello.lua](Cello.lua): the library source returning the Cello table.
 - [API documentation](DOCUMENTATION.md): Orion-style per-control examples, flags, notifications, binds, and configs.
 - [UI-only showcase](UIOnlyExample.lua): complete reusable-library example preserving the Cello design.
@@ -54,7 +55,7 @@ Section:AddSlider({
 
 `AddButton` · `AddToggle` · `AddSlider` · `AddDropdown` · `AddKeybind` / `AddBind` · `AddTextbox` · `AddColorPicker` / `AddColorpicker` · `AddLabel` · `AddParagraph`
 
-Value controls support `Control:Get()` and `Control:Set(Value, Silent)`. Every saved control has a unique `Id`. Windows support notifications, accent/opacity/blur/scale changes, configuration export/import, and explicit destruction.
+Value controls support `Control:Get()` and `Control:Set(Value, Silent)`. Every saved control has a unique `Id`. Windows support notifications, appearance changes, configuration export/import, and explicit destruction. Use `Window:SetBackdropDim(0.18)` to adjust the black tint. `0` disables it.
 
 ## Familiar scripting API, original Cello design
 
@@ -74,7 +75,7 @@ Tab:AddToggle({ Name = "Enabled", Default = false,
 
 The remote snippets require a Roblox client runtime that provides `loadstring` and `game:HttpGet`. Ordinary Roblox LocalScripts use the ModuleScript route in the documentation. The library mounts to PlayerGui and does not use CoreGui, filesystem APIs, or game-specific features.
 
-The preview is a generated visual concept. Roblox glass is approximated with transparent Frames, gradients, and strokes; optional BlurEffect softens the whole 3D world. No Studio rendering test has been performed. Luau compilation and automated behavior checks pass; see [validation](VALIDATION.md).
+The image is the design reference. The live UI uses translucent Frames, gradients, strokes, and optional world blur, so the glass reflects the colors and lighting in the current scene. The Luma showcase was tested in Roblox Studio on desktop. See [validation](VALIDATION.md).
 
 ## Development
 

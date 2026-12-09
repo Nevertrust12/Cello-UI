@@ -16,7 +16,7 @@ You need an accessible copy of this repository, a client runtime providing `load
 local Window = Cello:CreateWindow({
     Title = "My Cello Menu",
     Accent = Color3.fromRGB(232, 35, 255),
-    Opacity = 0.70, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
+    Opacity = 0.70, BackdropDim = 0.18, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
 })
 local Main = Window:AddTab({ Name = "Main", Description = "Preferences" })
 local General = Main:AddSection({ Name = "General", Column = 1 })
@@ -80,6 +80,7 @@ Hints:Set(false)       -- update and invoke callback
 Hints:Set(true, true)  -- update silently
 Window:SetAccent(Color3.fromRGB(56, 189, 248))
 Window:SetOpacity(0.75)
+Window:SetBackdropDim(0.18)
 Window:SetBlur(true, 24)
 Window:SetScale(0.9)
 Window:SelectTab("Main")
@@ -107,7 +108,7 @@ Window:LoadConfig(Saved)
 - [Example.lua](Example.lua) is the full script example. It remotely loads the library; `Demo.lua` bundles the library and example together.
 - Loader URLs follow `main`. Replace `main` with a reviewed commit SHA for a fixed version.
 - If `loadstring` or `HttpGet` is unavailable, use the standard [Studio ModuleScript setup](STUDIO.md#tutorial-use-in-a-normal-roblox-experience).
-- BlurEffect affects the whole 3D world. Disable blur for transparent panels over a sharp scene.
+- BlurEffect softens the whole 3D world. The black tint is independent and can be tuned with `SetBackdropDim`. Both clear when the window is hidden.
 - Keybinds pause while typing and while the window is hidden. Escape cancels key capture.
 - On narrow screens, swipe across the tab bar and scroll down to reach the stacked cards.
 - Use `Window:SetVisible(false)` / `Window:SetVisible(true)` to hide/show. Use `Window:Destroy()` to remove the GUI and listeners before rebuilding it.

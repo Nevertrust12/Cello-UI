@@ -302,6 +302,10 @@ check(layoutTab.ColumnLayout.FillDirection==Enum.FillDirection.Horizontal
     and layoutWindow._nav.ScrollingDirection==Enum.ScrollingDirection.Y,"wide layout restores two columns and sidebar")
 check(layoutWindow._uiScale.Scale==1 and layoutWindow.Root.Size.Y.Offset==456,"short wide viewport reduces height before scale")
 check(layoutTab.Page.Visible and not otherTab.Page.Visible,"resize keeps the selected tab")
+layoutWindow._surface.AbsoluteSize = vector(1440,960)
+layoutWindow._surface:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+check(layoutWindow.Root.Position.X.Scale==0.5 and layoutWindow.Root.Position.X.Offset==0,
+    "an undragged window stays centered when the wide viewport grows")
 
 local observations = {}
 section:AddToggle({Id="earlier",Default=true,Callback=function(value)
@@ -326,5 +330,26 @@ for i = 1,3 do dynamic:Refresh({"Option "..i},true) end
 check(not optionLink.Connected and #layoutWindow._connections==windowLinkCount,
     "refresh disconnects obsolete dropdown handlers without accumulating window connections")
 layoutWindow:Destroy()
-print("PASS: " .. count .. " total assertions including layout, touch, and config regressions")
+
+local independentGui = Instance.new("ScreenGui")
+independentGui.Parent = playerGui
+local dimWindow = Cello:CreateWindow({BackdropDim=0.25,Blur=false,DisplayOrder=60})
+local dimGui,dimFrame = dimWindow._dimGui,dimWindow._dimFrame
+check(dimGui.Enabled and dimFrame.BackgroundTransparency==0.75 and not dimFrame.Active,
+    "visible window uses a noninteractive dim even without blur")
+check(dimGui.DisplayOrder==59 and dimGui.ScreenInsets==Enum.ScreenInsets.None,
+    "the dim fills the viewport behind the window")
+dimWindow.Gui.DisplayOrder=10
+dimWindow.Gui:GetPropertyChangedSignal("DisplayOrder"):Fire()
+check(dimGui.DisplayOrder==9,"dim tracks the window display order")
+dimWindow:SetBackdropDim(0)
+check(not dimGui.Enabled,"zero opacity disables the dim")
+dimWindow:SetVisible(false)
+dimWindow:SetBackdropDim(2)
+check(not dimGui.Enabled and dimFrame.BackgroundTransparency==0,"dim opacity clamps without showing while hidden")
+dimWindow:SetVisible(true)
+check(dimGui.Enabled and not dimWindow._blur.Enabled,"show restores only enabled background effects")
+dimWindow.Gui:Destroy()
+check(dimGui.dead and not independentGui.dead,"external window destruction removes only its own dim")
+print("PASS: " .. count .. " total assertions including layout, touch, config, and backdrop regressions")
 

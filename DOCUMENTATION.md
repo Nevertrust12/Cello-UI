@@ -1,6 +1,6 @@
 # Cello Library
 
-Version 1.2.0. A glassy Lua UI library with a cello logo, magenta accents, and a construction API inspired by [Orion](https://github.com/jensonhirst/Orion/blob/main/Documentation.md).
+Version 1.3.0. A glassy Luau UI library with a cello logo, magenta accents, and a construction API inspired by [Orion](https://github.com/jensonhirst/Orion/blob/main/Documentation.md).
 
 This page describes implemented Cello methods, not complete Orion compatibility. The remote examples load this repository's main branch; replace main with a reviewed commit SHA to pin a fixed version.
 
@@ -17,12 +17,14 @@ This requires a client runtime providing `loadstring` and `game:HttpGet`. Ordina
 ```lua
 local Window = Cello:MakeWindow({
     Name = "My Cello Panel", Accent = Color3.fromRGB(232, 35, 255),
-    Opacity = 0.70, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
+    Opacity = 0.70, BackdropDim = 0.18, Blur = true, ToggleKey = Enum.KeyCode.RightShift,
     CloseCallback = function() print("Panel closed") end,
 })
 ```
 
-Name supplies the title. Opacity is clamped to 0.15–1. Blur enables world blur. RightShift toggles visibility by default. Closing invokes CloseCallback once. `CreateWindow({Title = ...})` is also supported.
+`Name` supplies the title. `Opacity` is clamped to 0.15–1. `BackdropDim` defaults to 0.18 and sets the opacity of the black layer behind the visible menu. `Blur` enables world blur independently. RightShift toggles visibility by default. Closing invokes `CloseCallback` once. `CreateWindow({Title = ...})` is also supported.
+
+Call `Window:SetBackdropDim(opacity)` to change the tint while the window is in use. The range is 0–1, and 0 disables it. `Window:SetGlow(intensity)` adjusts the rim intensity from 0 to 1. `Window:SetCornerRadius(radius)` sets card corners from 4 to 24 pixels at 100% UI scale.
 
 ## Creating tabs and sections
 
@@ -34,7 +36,9 @@ local Right = Tab:AddSection({ Name = "Display", Column = 2 })
 
 Tab names must be unique. Columns 1 and 2 are left and right. Add controls to a section using the methods below. Those methods also work directly on Tab, where a General card is created automatically on the left.
 
-On narrow viewports, tabs move to a horizontal scrolling bar and column 2 appears below column 1. The selected tab and its controls stay in place as the layout switches.
+Use `Window:SelectTab("Display")` to choose the opening tab after building its controls. Sections can take a `MinHeight` in unscaled pixels. On narrow viewports, tabs move to a horizontal scrolling bar and column 2 appears below column 1. The selection is preserved as the layout switches.
+
+For the layouts used in the Luma showcase, pass `Inline = true` to `AddDropdown`, `AddKeybind`, or `AddColorPicker`, `Style = "Checkbox"` to `AddToggle`, or `Compact = true` to `AddSlider`. Buttons accept `Style = "Glass"` and an optional `Icon = "Save"`.
 
 ## Buttons
 
@@ -181,4 +185,4 @@ Controls are created immediately. Init is optional; it checks that a window exis
 - [UIOnly.lua](UIOnly.lua): standalone bundle.
 - [UIOnly.client.lua](UIOnly.client.lua): Studio LocalScript version.
 
-The showcase preserves Cello's design and demonstrates local preferences, appearance controls, hold-key state, and session configs. It contains no player targeting, remote-call hooks, or teleport execution. The concept image is generated; engine rendering still needs a Studio Play check.
+This showcase demonstrates preferences, appearance controls, hold-key state, and session configuration. [Demo.lua](Demo.lua) is the separate Luma layout showcase exercised in Studio. See [validation](VALIDATION.md).

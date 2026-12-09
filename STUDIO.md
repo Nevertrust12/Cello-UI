@@ -4,7 +4,7 @@ A single-file, glass-style Roblox GUI library with an asset-free cello logo, mag
 
 ![Cello visual concept](concept.png)
 
-**The image is a design concept, not an engine screenshot.** The implementation uses layered translucent Frames, gradient reflections, UIStroke borders, and an optional BlurEffect. Roblox's BlurEffect softens the entire 3D world, not just the rectangle behind a panel. It does not blur other GUI layers. Rendering quality can change the blur's appearance.
+The image is the design reference. The implementation uses layered translucent Frames, gradients, UIStroke borders, and an optional BlurEffect that softens the 3D world. An independent 18% black tint darkens the game view while the menu is visible. Scene lighting and graphics quality affect the glass and blur.
 
 ## Files
 
@@ -78,6 +78,7 @@ local window = Cello:CreateWindow({
     Title = "Cello UI",
     Accent = Color3.fromRGB(232, 35, 255),
     Opacity = 0.70, -- opacity, not transparency: 0.15 through 1
+    BackdropDim = 0.18,
     Blur = true,
     ToggleKey = Enum.KeyCode.RightShift,
 })
@@ -137,7 +138,10 @@ right:AddLabel("Click a keybind and press a keyboard key. Escape cancels binding
 | `window:SetVisible(boolean)` | Shows/hides the panel; restores a touch-friendly reopen button |
 | `window:SetAccent(Color3)` | Updates shared accents and logos |
 | `window:SetOpacity(number)` | Sets all glass surface opacity, clamped to 0.15–1 |
+| `window:SetBackdropDim(number)` | Sets black tint opacity from 0–1. Set to 0 to disable it |
 | `window:SetBlur(boolean, strength?)` | Enables/disables this window's world blur; strength 0–56 |
+| `window:SetGlow(number)` | Sets the glass rim intensity from 0–1 |
+| `window:SetCornerRadius(number)` | Sets the card corner radius from 4–24 pixels at 100% scale |
 | `window:SetScale(number)` | Requested scale 0.5–1.5; reduced further when needed to fit the screen |
 | `window:Notify(text, seconds?)` | Shows the latest toast; defaults to 3 seconds |
 | `window:GetConfig()` | Returns `{Version = 1, Values = {...}}` |
@@ -204,7 +208,7 @@ The asset-free logo uses small line segments. The controls use standard Roblox I
 
 ## Validation
 
-The source is designed for client use. Luau compilation and automated behavior checks are recorded in `VALIDATION.md`. No connected Roblox Studio was available during authoring, so engine rendering and device testing remain separate from those checks.
+The source is designed for client use. The desktop Studio Play session verified the complete Display layout and the dim while opening, hiding, and closing the UI. See [validation](VALIDATION.md) for compilation, automated behavior checks, and device test coverage.
 
 ## Roblox references
 

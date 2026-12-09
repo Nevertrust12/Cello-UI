@@ -1,8 +1,8 @@
 -- Cello UI-only showcase: standalone bundle.
 local Cello = (function()
--- Cello UI v1.2.0 | MIT | https://github.com/Nevertrust12/Cello-UI
+-- Cello UI v1.3.0 | MIT | https://github.com/Nevertrust12/Cello-UI
 -- Single-file client library: require(ModuleScript) or loadstring(source)().
-local Cello = { Version = "1.2.0", Flags = {}, _windows = {} }
+local Cello = { Version = "1.3.0", Flags = {}, _windows = {} }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -11,7 +11,7 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local WHITE = Color3.fromRGB(246, 240, 255)
 local MUTED = Color3.fromRGB(188, 179, 207)
-local PANEL = Color3.fromRGB(29, 23, 43)
+local PANEL = Color3.fromRGB(47, 37, 61)
 local Window, Tab, Section = {}, {}, {}
 Window.__index, Tab.__index, Section.__index = Window, Tab, Section
 
@@ -28,9 +28,10 @@ local function stroke(object, color, transparency)
     return new("UIStroke", { Color = color or WHITE, Transparency = transparency or 0.8,
         Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
 end
-local function padding(object, amount)
+local function padding(object, amount, vertical)
+    vertical = vertical or amount
     new("UIPadding", { PaddingLeft = UDim.new(0, amount), PaddingRight = UDim.new(0, amount),
-        PaddingTop = UDim.new(0, amount), PaddingBottom = UDim.new(0, amount) }, object)
+        PaddingTop = UDim.new(0, vertical), PaddingBottom = UDim.new(0, vertical) }, object)
 end
 local function list(object, gap)
     return new("UIListLayout", { Padding = UDim.new(0, gap or 8),
@@ -90,13 +91,65 @@ end
 function Window:_glass(parent, position, size, opacity)
     local frame = new("Frame", { Position = position, Size = size, BackgroundColor3 = PANEL,
         BackgroundTransparency = 1 - (opacity or self.Opacity), BorderSizePixel = 0 }, parent)
-    corner(frame, 12); stroke(frame, WHITE, 0.78)
+    corner(frame, 12)
+    local edge = stroke(frame, WHITE, 0.08)
+    edge.Thickness = 1.5
+    local rim = new("UIGradient", { Rotation = 90 },edge)
+    self:_paint(function()
+        local glow = self.Glow
+        rim.Color = ColorSequence.new(WHITE,self.Accent)
+        rim.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0,0.42), NumberSequenceKeypoint.new(0.88,0.74),
+            NumberSequenceKeypoint.new(1,0.47*(1-glow)) })
+    end)
     new("UIGradient", { Rotation = 105,
-        Color = ColorSequence.new(Color3.fromRGB(112, 92, 136), Color3.fromRGB(27, 24, 40)),
+        Color = ColorSequence.new(Color3.fromRGB(245, 224, 255), Color3.fromRGB(179, 160, 203)),
         Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08),
-            NumberSequenceKeypoint.new(0.45, 0.42), NumberSequenceKeypoint.new(1, 0.12) }) }, frame)
+            NumberSequenceKeypoint.new(0.52, 0.26), NumberSequenceKeypoint.new(1, 0.12) }) }, frame)
     table.insert(self._glassFrames, frame)
     return frame
+end
+local function line(parent, x1, y1, x2, y2, size, thickness)
+    local dx,dy = (x2-x1)*size,(y2-y1)*size
+    local part = new("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5,0.5),
+        Position = UDim2.fromScale((x1+x2)/2,(y1+y2)/2),
+        Size = UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)+0.5,thickness),
+        Rotation = math.deg(math.atan2(dy,dx)), BackgroundColor3 = WHITE },parent)
+    corner(part,2)
+    return part
+end
+local function path(parent, points, size, thickness)
+    local parts = {}
+    for i = 1,#points-2,2 do
+        table.insert(parts,line(parent,points[i],points[i+1],points[i+2],points[i+3],size,thickness))
+    end
+    return parts
+end
+local icons = {
+    Display = {{.13,.18,.87,.18,.87,.68,.13,.68,.13,.18},{.5,.68,.5,.88},{.31,.88,.69,.88}},
+    Player = {{.5,.12,.36,.18,.32,.32,.38,.45,.5,.5,.62,.45,.68,.32,.64,.18,.5,.12},
+        {.12,.88,.15,.73,.3,.61,.7,.61,.85,.73,.88,.88,.12,.88}},
+    Audio = {{.13,.38,.31,.38,.55,.18,.55,.82,.31,.62,.13,.62,.13,.38},
+        {.65,.33,.73,.42,.73,.58,.65,.67},{.76,.22,.87,.34,.91,.5,.87,.66,.76,.78}},
+    Settings = {{.41,.12,.59,.12,.62,.24,.71,.29,.83,.25,.91,.4,.82,.5,.91,.6,.83,.75,.71,.71,
+        .62,.76,.59,.88,.41,.88,.38,.76,.29,.71,.17,.75,.09,.6,.18,.5,.09,.4,.17,.25,.29,.29,.38,.24,.41,.12},
+        {.5,.34,.61,.39,.66,.5,.61,.61,.5,.66,.39,.61,.34,.5,.39,.39,.5,.34}},
+    Save = {{.15,.1,.73,.1,.86,.23,.86,.9,.15,.9,.15,.1},{.31,.1,.31,.39,.67,.39,.67,.1},
+        {.31,.9,.31,.58,.7,.58,.7,.9}},
+}
+local function drawIcon(parent, kind, position, size)
+    local frame = new("Frame",{Name = kind .. "Icon", BackgroundTransparency = 1,
+        Position = position, Size = UDim2.fromOffset(size,size)},parent)
+    local parts = {}
+    for _,points in ipairs(icons[kind]) do
+        for _,part in ipairs(path(frame,points,size,2.1)) do table.insert(parts,part) end
+    end
+    return frame,parts
+end
+local function addChevron(parent)
+    local icon = new("Frame",{ BackgroundTransparency = 1, Position = UDim2.new(1,-22,.5,-5),
+        Size = UDim2.fromOffset(10,10) },parent)
+    path(icon,{.12,.32,.5,.7,.88,.32},10,1.3)
 end
 
 -- Asset-free cello outline; normalized segments keep the logo sharp at any UI scale.
@@ -112,7 +165,7 @@ function Window:_cello(parent, position, height)
         local dx, dy = (b[1]-a[1])*height*0.56, (b[2]-a[2])*height
         local line = new("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5,0.5),
             Position = UDim2.fromScale((a[1]+b[1])/2,(a[2]+b[2])/2),
-            Size = UDim2.fromOffset(math.sqrt(dx*dx+dy*dy), thickness or 1.5),
+            Size = UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)+0.55, thickness or 1.7),
             Rotation = math.deg(math.atan2(dy,dx)), BackgroundColor3 = self.Accent }, icon)
         corner(line, 2)
         self:_paint(function() line.BackgroundColor3 = self.Accent end)
@@ -129,30 +182,37 @@ function Cello:CreateWindow(options)
     assert(RunService:IsClient() and Players.LocalPlayer, "Cello UI must run on the client. Use a LocalScript in Studio.")
     local self = setmetatable({ Accent = options.Accent or Color3.fromRGB(232, 35, 255),
         Opacity = math.clamp(options.Opacity or 0.70, 0.15, 1), Animations = true,
+        Glow = 0.35, _cardCorners = {}, _dimOpacity = math.clamp(options.BackdropDim or 0.18,0,1),
         ToggleKey = options.ToggleKey or Enum.KeyCode.RightShift, _connections = {},
         _painters = {}, _glassFrames = {}, _controls = {}, _controlOrder = {}, _tabs = {}, _destroyed = false,
         _visible = true, _blurEnabled = options.Blur ~= false, _blurSize = 18, _scale = 1,
         Flags = {}, _closeCallback = options.CloseCallback }, Window)
-    self.Gui = new("ScreenGui", { Name = options.Name or "CelloUI", ResetOnSpawn = false,
+    local host = options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
+    self.Gui = new("ScreenGui", { Name = options.Name or "CelloUI", Enabled = true, ResetOnSpawn = false,
         DisplayOrder = options.DisplayOrder or 30, ZIndexBehavior = Enum.ZIndexBehavior.Sibling },
-        options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui"))
+        host)
+    self._dimGui = new("ScreenGui",{Name = self.Gui.Name .. "Backdrop", ResetOnSpawn = false,
+        ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, DisplayOrder = self.Gui.DisplayOrder-1},host)
+    self._dimFrame = new("Frame",{Name = "BlackDim", BackgroundColor3 = Color3.fromRGB(0,0,0),
+        BorderSizePixel = 0, Active = false, Size = UDim2.fromScale(1,1)},self._dimGui)
     self._blur = new("BlurEffect", { Name = "CelloBlur", Size = self._blurSize,
         Enabled = self._blurEnabled }, Lighting)
     self._surface = new("Frame", { Name = "Viewport", BackgroundTransparency = 1,
         Size = UDim2.fromScale(1,1) }, self.Gui)
-    self.Root = self:_glass(self._surface, UDim2.fromScale(0.5,0.5), UDim2.fromOffset(940,580))
+    self.Root = self:_glass(self._surface, UDim2.fromScale(0.5,0.48), UDim2.fromOffset(940,562))
     self.Root.Name = "Window"
     self.Root.AnchorPoint = Vector2.new(0.5,0.5)
-    local outer = stroke(self.Root, self.Accent, 0.32)
-    self:_paint(function() outer.Color = self.Accent end)
+    self.Root:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0,18)
     self._uiScale = new("UIScale", {}, self.Root)
-    self._header = new("Frame", { Name = "Header", BackgroundTransparency = 1,
-        Size = UDim2.new(1,0,0,56), Active = true }, self.Root)
+    self._header = new("Frame", { Name = "Header", BackgroundColor3 = Color3.fromRGB(150,120,174),
+        BackgroundTransparency = 0.86, BorderSizePixel = 0,
+        Size = UDim2.new(1,0,0,52), Active = true }, self.Root)
+    corner(self._header,16)
     local rule = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE,
-        BackgroundTransparency = 0.87, Position = UDim2.fromOffset(0,55), Size = UDim2.new(1,0,0,1) }, self.Root)
-    self._navLogo = self:_cello(self._header, UDim2.fromOffset(82,9), 36)
-    self._titleLogo = self:_cello(self._header, UDim2.fromOffset(208,11), 32)
-    self._title = text(self._header, options.Title or "Cello UI", UDim2.fromOffset(238,0), UDim2.fromOffset(510,56),20)
+        BackgroundTransparency = 0.67, Position = UDim2.fromOffset(0,51), Size = UDim2.new(1,0,0,1) }, self.Root)
+    self._navLogo = self:_cello(self._header, UDim2.fromOffset(109,6), 40)
+    self._titleLogo = self:_cello(self._header, UDim2.fromOffset(263,6), 40)
+    self._title = text(self._header, options.Title or "Cello UI", UDim2.fromOffset(300,0), UDim2.fromOffset(510,52),22)
     self._title.Font = Enum.Font.GothamBold
     local hide = button(self._header, "−", UDim2.new(1,-80,0,15), UDim2.fromOffset(28,28))
     local close = button(self._header, "×", UDim2.new(1,-44,0,15), UDim2.fromOffset(28,28))
@@ -160,14 +220,13 @@ function Cello:CreateWindow(options)
     self:_connect(close.Activated, function() self:Destroy() end)
     self._hideButton, self._closeButton = hide,close
     self._nav = new("ScrollingFrame", { Name = "Tabs", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(10,68), Size = UDim2.new(0,174,1,-112), BorderSizePixel = 0,
+        Position = UDim2.fromOffset(10,62), Size = UDim2.new(0,229,1,-74), BorderSizePixel = 0,
         ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, self.Root)
     self._navLayout = list(self._nav, 8)
     self._divider = new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0,
-        Position = UDim2.fromOffset(194,56), Size = UDim2.new(0,1,1,-56) }, self.Root)
-    self._versionLabel = text(self.Root, "CELLO / " .. Cello.Version, UDim2.new(0,20,1,-36), UDim2.fromOffset(160,20),10,MUTED)
+        Position = UDim2.fromOffset(238,0), Size = UDim2.new(0,1,1,0) }, self.Root)
     self._pages = new("Frame", { Name = "Pages", BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(212,74), Size = UDim2.new(1,-230,1,-92) }, self.Root)
+        Position = UDim2.fromOffset(262,76), Size = UDim2.new(1,-286,1,-104) }, self.Root)
     self._reopen = button(self._surface,"Cello",UDim2.new(0,16,1,-48),UDim2.fromOffset(90,32))
     self._reopen.Visible = false
     self:_connect(self._reopen.Activated,function() self:SetVisible(true) end)
@@ -178,6 +237,11 @@ function Cello:CreateWindow(options)
     self._toastText.TextWrapped = true
     self._toastText.TextTruncate = Enum.TextTruncate.None
     self:_connect(self._surface:GetPropertyChangedSignal("AbsoluteSize"), function() self:_fit() end)
+    self:_connect(self.Gui:GetPropertyChangedSignal("Enabled"),function() self:_syncBackdrop() end)
+    self:_connect(self.Gui:GetPropertyChangedSignal("DisplayOrder"),function()
+        self._dimGui.DisplayOrder = self.Gui.DisplayOrder-1
+    end)
+    self:_syncBackdrop()
     self:_connect(self._header.InputBegan, function(input)
         if isPointerStart(input) and not self._drag and not self._slider then
             self._drag = { input = input, start = input.Position, origin = self.Root.Position }
@@ -189,6 +253,7 @@ function Cello:CreateWindow(options)
             slider.update(input.Position.X)
         elseif drag and isPointerMove(drag.input,input) then
             local delta,origin = input.Position-drag.start,drag.origin
+            self._hasDragged = true
             self.Root.Position = UDim2.new(origin.X.Scale,origin.X.Offset+delta.X,origin.Y.Scale,origin.Y.Offset+delta.Y)
             self:_clampPosition()
         end
@@ -248,32 +313,32 @@ function Window:_fit()
     local width,height = math.max(1,v.X-24),math.max(1,v.Y-24)
     local compact = width < 740
     local baseWidth = compact and 320 or 940
-    local scale = math.min(self._scale,width/baseWidth,height/280,compact and 1 or 1.5)
+    local naturalScale = compact and 1 or math.max(1,math.min(v.X*0.84/940,v.Y*0.76/562))
+    local scale = math.min(self._scale*naturalScale,width/baseWidth,height/280,compact and 1 or 1.5)
     local panelWidth = compact and math.min(540,math.floor(width/scale)) or 940
-    local panelHeight = math.min(compact and 680 or 580,math.floor(height/scale))
+    local panelHeight = math.min(compact and 680 or 562,math.floor(height/scale))
     if self._compact ~= compact then
         self._compact = compact
         self:_endSlider()
         self._drag = nil
-        self.Root.Position = UDim2.fromScale(0.5,0.5)
+        self._hasDragged = false
         self._navLogo.Visible = not compact
-        self._titleLogo.Position = compact and UDim2.fromOffset(16,11) or UDim2.fromOffset(208,11)
-        self._title.Position = compact and UDim2.fromOffset(46,0) or UDim2.fromOffset(238,0)
-        self._title.Size = compact and UDim2.new(1,-138,0,56) or UDim2.fromOffset(510,56)
+        self._titleLogo.Position = compact and UDim2.fromOffset(16,6) or UDim2.fromOffset(263,6)
+        self._title.Position = compact and UDim2.fromOffset(46,0) or UDim2.fromOffset(300,0)
+        self._title.Size = compact and UDim2.new(1,-138,0,52) or UDim2.fromOffset(510,52)
         self._hideButton.Size = UDim2.fromOffset(compact and 36 or 28,compact and 36 or 28)
         self._closeButton.Size = self._hideButton.Size
         self._hideButton.Position = compact and UDim2.new(1,-86,0,10) or UDim2.new(1,-80,0,15)
         self._closeButton.Position = compact and UDim2.new(1,-44,0,10) or UDim2.new(1,-44,0,15)
         self._divider.Visible = not compact
-        self._versionLabel.Visible = not compact
-        self._nav.Position = UDim2.fromOffset(10,68)
-        self._nav.Size = compact and UDim2.new(1,-20,0,54) or UDim2.new(0,174,1,-112)
+        self._nav.Position = UDim2.fromOffset(10,62)
+        self._nav.Size = compact and UDim2.new(1,-20,0,54) or UDim2.new(0,229,1,-74)
         self._navLayout.FillDirection = compact and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
         self._nav.ScrollingDirection = compact and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
         self._nav.AutomaticCanvasSize = compact and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
         self._nav.CanvasPosition = Vector2.new(0,0)
-        self._pages.Position = compact and UDim2.fromOffset(12,134) or UDim2.fromOffset(212,74)
-        self._pages.Size = compact and UDim2.new(1,-24,1,-150) or UDim2.new(1,-230,1,-92)
+        self._pages.Position = compact and UDim2.fromOffset(12,128) or UDim2.fromOffset(262,76)
+        self._pages.Size = compact and UDim2.new(1,-24,1,-144) or UDim2.new(1,-286,1,-104)
         for _,tab in ipairs(self._tabs) do
             tab:_layout()
             tab.Page.CanvasPosition = Vector2.new(0,0)
@@ -283,17 +348,39 @@ function Window:_fit()
     self._toast.Size = UDim2.fromOffset(math.min(340,math.max(1,v.X-40)),64)
     self._uiScale.Scale = scale
     self._renderedSize = Vector2.new(panelWidth*scale,panelHeight*scale)
-    self:_clampPosition()
+    if self._hasDragged then self:_clampPosition()
+    else self.Root.Position = UDim2.fromScale(0.5,compact and 0.5 or 0.48) end
 end
 function Window:SetVisible(visible)
     if self._destroyed then return end
     self._visible = visible == true
     self.Root.Visible, self._reopen.Visible = self._visible, not self._visible
-    self._blur.Enabled = self._visible and self._blurEnabled
+    self:_syncBackdrop()
     self:_endSlider()
     self._drag = nil
     if not self._visible then self:_releaseBinds() end
     self:_cancelCapture()
+end
+function Window:_syncBackdrop()
+    local showing = self._visible and self.Gui.Enabled
+    self._dimGui.Enabled = showing and self._dimOpacity > 0
+    self._dimFrame.BackgroundTransparency = 1-self._dimOpacity
+    self._blur.Enabled = showing and self._blurEnabled
+end
+function Window:SetBackdropDim(opacity)
+    assert(finite(opacity),"Backdrop opacity must be a finite number")
+    self._dimOpacity = math.clamp(opacity,0,1)
+    self:_syncBackdrop()
+end
+function Window:SetGlow(value)
+    assert(finite(value),"Glow must be a finite number")
+    self.Glow = math.clamp(value,0,1)
+    for _,paint in ipairs(self._painters) do paint() end
+end
+function Window:SetCornerRadius(radius)
+    assert(finite(radius),"Corner radius must be a finite number")
+    self._cardRadius = math.clamp(radius,4,24)
+    for _,rounding in ipairs(self._cardCorners) do rounding.CornerRadius = UDim.new(0,self._cardRadius) end
 end
 function Window:_endSlider()
     local slider = self._slider
@@ -326,7 +413,7 @@ function Window:SetBlur(enabled, strength)
     self._blurEnabled = enabled == true
     if strength ~= nil then assert(finite(strength),"Blur strength must be finite"); self._blurSize = math.clamp(strength,0,56) end
     self._blur.Size = self._blurSize
-    self._blur.Enabled = self._visible and self._blurEnabled
+    self:_syncBackdrop()
 end
 function Window:SetScale(value)
     assert(finite(value),"Scale must be finite")
@@ -346,11 +433,12 @@ function Window:Destroy()
     self:_endSlider()
     self:_releaseBinds()
     for _,connection in ipairs(self._connections) do connection:Disconnect() end
-    self._blur:Destroy(); self.Gui:Destroy()
+    self._blur:Destroy(); self._dimGui:Destroy(); self.Gui:Destroy()
     self._slider, self._capture = nil, nil
     table.clear(self._connections); table.clear(self._painters); table.clear(self._controls)
     table.clear(self._controlOrder)
     table.clear(self._glassFrames); table.clear(self._tabs)
+    table.clear(self._cardCorners)
     table.clear(self.Flags)
     Cello._windows[self] = nil
     if Cello._currentWindow == self then Cello._currentWindow = nil; Cello.Flags = {} end
@@ -367,9 +455,7 @@ function Window:SelectTab(name)
     end
     for _,tab in ipairs(self._tabs) do
         tab.Page.Visible = tab == found
-        tab.Button.BackgroundTransparency = tab == found and 0.78 or 1
-        tab.Border.Transparency = tab == found and 0.35 or 1
-        tab.Label.TextColor3 = tab == found and WHITE or MUTED
+        tab:PaintSelection(tab == found)
     end
 end
 function Window:AddTab(options)
@@ -383,14 +469,20 @@ function Window:AddTab(options)
     tab.Button.BackgroundTransparency = 1
     tab.Border = tab.Button:FindFirstChildOfClass("UIStroke")
     tab.Label = text(tab.Button,name,UDim2.fromOffset(16,10),UDim2.new(1,-30,0,22),14)
-    tab.Label.Font = Enum.Font.GothamMedium
+    tab.Label.Font = Enum.Font.GothamBold
     tab.Description = text(tab.Button,options.Description or "",UDim2.fromOffset(16,33),UDim2.new(1,-30,0,22),10,MUTED)
-    self:_paint(function() tab.Button.BackgroundColor3 = self.Accent; tab.Border.Color = self.Accent end)
+    tab.Divider = new("Frame",{BackgroundColor3 = WHITE,BackgroundTransparency = 0.87,BorderSizePixel = 0,
+        Position = UDim2.new(0,0,1,-1),Size = UDim2.new(1,0,0,1)},tab.Button)
+    new("UIGradient",{Rotation = 12,Color = ColorSequence.new(WHITE,Color3.fromRGB(154,120,181))},tab.Button)
+    if icons[name] and name ~= "Save" then
+        tab.Icon,tab.IconParts = drawIcon(tab.Button,name,UDim2.fromOffset(15,19),28)
+    end
+    self:_paint(function() tab:PaintSelection(self._selectedTab == tab) end)
     tab.Page = new("ScrollingFrame",{ Name = name, Size = UDim2.fromScale(1,1),
-        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+        ScrollBarImageColor3 = MUTED, ScrollBarImageTransparency = 0.45,
         ScrollingEnabled = true, ScrollingDirection = Enum.ScrollingDirection.Y,
         CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false },self._pages)
-    self:_paint(function() tab.Page.ScrollBarImageColor3 = self.Accent end)
     tab.Columns = {}
     local columns = new("Frame", { BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y,
         Size = UDim2.new(1,0,0,0) },tab.Page)
@@ -409,13 +501,30 @@ end
 function Tab:_layout()
     local compact = self.Window._compact == true
     self.Button.Size = compact and UDim2.fromOffset(124,50) or UDim2.new(1,-4,0,68)
-    self.Label.Position = UDim2.fromOffset(16,compact and 14 or 10)
+    local inset = self.Icon and not compact and 62 or 16
+    self.Label.Position = UDim2.fromOffset(inset,compact and 14 or 10)
+    self.Label.Size = UDim2.new(1,-inset-10,0,22)
+    self.Label.TextSize = compact and 14 or 17
+    self.Description.Position = UDim2.fromOffset(inset,33)
+    self.Description.Size = UDim2.new(1,-inset-10,0,22)
+    self.Description.TextSize = 14
     self.Description.Visible = not compact
+    self.Divider.Visible = not compact
+    if self.Icon then self.Icon.Visible = not compact end
     self.ColumnLayout.FillDirection = compact and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
     for i,column in ipairs(self.Columns) do
-        column.Size = compact and UDim2.new(1,-6,0,0) or UDim2.new(0.5,-12,0,0)
+        column.Size = compact and UDim2.new(1,-6,0,0) or UDim2.new(0.5,-10,0,0)
         column.Visible = not compact or self.SectionCounts[i] > 0
     end
+end
+function Tab:PaintSelection(selected)
+    local accent = self.Window.Accent
+    self.Button.BackgroundColor3 = accent
+    self.Button.BackgroundTransparency = selected and 0.73 or 1
+    self.Border.Color = accent
+    self.Border.Transparency = selected and 0.23 or 1
+    self.Label.TextColor3 = WHITE
+    for _,part in ipairs(self.IconParts or {}) do part.BackgroundColor3 = selected and accent or MUTED end
 end
 function Tab:AddSection(options)
     options = options or {}
@@ -427,17 +536,27 @@ function Tab:AddSection(options)
     section.Frame.LayoutOrder = self.SectionCounts[index]
     self.Columns[index].Visible = true
     section.Frame.AutomaticSize = Enum.AutomaticSize.Y
-    local title = text(section.Frame,options.Name or "Section",UDim2.fromOffset(16,0),UDim2.new(1,-32,0,46),16)
+    section.Frame.Size = UDim2.new(1,0,0,options.MinHeight or 0)
+    local rounding = section.Frame:FindFirstChildOfClass("UICorner")
+    rounding.CornerRadius = UDim.new(0,window._cardRadius or 12)
+    table.insert(window._cardCorners,rounding)
+    local band = new("Frame",{Name = "Card heading",BackgroundColor3 = Color3.fromRGB(149,123,173),
+        BackgroundTransparency = 0.83,BorderSizePixel = 0,Size = UDim2.new(1,0,0,42)},section.Frame)
+    local bandCorner = corner(band,window._cardRadius or 12)
+    table.insert(window._cardCorners,bandCorner)
+    local title = text(band,options.Name or "Section",UDim2.fromOffset(13,0),UDim2.new(1,-26,0,42),19)
     title.Font = Enum.Font.GothamBold
-    new("Frame",{ BorderSizePixel = 0, BackgroundColor3 = WHITE, BackgroundTransparency = 0.9,
-        Position = UDim2.fromOffset(0,45),Size = UDim2.new(1,0,0,1) },section.Frame)
-    section.Body = new("Frame",{ BackgroundTransparency = 1, Position = UDim2.fromOffset(0,46),
+    new("Frame",{ BorderSizePixel = 0, BackgroundColor3 = WHITE, BackgroundTransparency = 0.77,
+        Position = UDim2.fromOffset(0,41),Size = UDim2.new(1,0,0,1) },section.Frame)
+    section.Body = new("Frame",{ BackgroundTransparency = 1, Position = UDim2.fromOffset(0,42),
         Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y },section.Frame)
-    padding(section.Body,14); list(section.Body,12)
+    padding(section.Body,17,14); list(section.Body,8)
     return section
 end
 function Section:_row(name, height)
     local row = new("Frame",{ Name = name, BackgroundTransparency = 1, Size = UDim2.new(1,0,0,height or 36) },self.Body)
+    self._rowCount = (self._rowCount or 0)+1
+    row.LayoutOrder = self._rowCount
     return row
 end
 function Section:_control(options, kind, initial, validate, render)
@@ -509,15 +628,42 @@ function Section:AddParagraph(title, content)
     return handle
 end
 function Section:AddButton(options)
-    local row = self:_row("Button",36)
+    local row = self:_row("Button",options.Style == "Glass" and 41 or 36)
     local b = button(row,options.Name or "Button",UDim2.new(),UDim2.fromScale(1,1))
-    self.Window:_paint(function() b.BackgroundColor3 = self.Window.Accent end)
-    b.BackgroundTransparency = 0.28
+    if options.Style == "Glass" then
+        b.BackgroundTransparency = 0.89
+        b.TextSize = 16
+    else
+        self.Window:_paint(function() b.BackgroundColor3 = self.Window.Accent end)
+        b.BackgroundTransparency = 0.28
+    end
+    if options.Icon == "Save" then drawIcon(b,"Save",UDim2.new(0.22,0,.5,-9),18) end
     self.Window:_connect(b.Activated,function() callback(options.Callback) end)
     return b
 end
 function Section:AddToggle(options)
     local row = self:_row("Toggle",36)
+    if options.Style == "Checkbox" then
+        local b = button(row,"",UDim2.fromOffset(0,7),UDim2.fromOffset(23,23))
+        local mark = new("Frame",{ BackgroundTransparency = 1, Position = UDim2.fromOffset(3,3),
+            Size = UDim2.fromOffset(17,17) },b)
+        path(mark,{.18,.52,.41,.74,.82,.27},17,1.9)
+        local caption = new("TextButton",{ Text = options.Name or options.Id or "", BackgroundTransparency = 1,
+            TextColor3 = WHITE, Font = Enum.Font.GothamMedium, TextSize = 16,
+            TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1,-36,1,0),
+            Position = UDim2.fromOffset(36,0) },row)
+        local function validate(v) assert(type(v)=="boolean","Toggle expects boolean"); return v end
+        local control = self:_control(options,"Toggle",options.Default == true,validate,function(v)
+            mark.Visible = v
+            b.BackgroundColor3 = v and self.Window.Accent or WHITE
+            b.BackgroundTransparency = v and 0.04 or 0.91
+        end)
+        self.Window:_paint(control._render)
+        local function toggle() control.Set(not control.Get()) end
+        self.Window:_connect(b.Activated,toggle)
+        self.Window:_connect(caption.Activated,toggle)
+        return control
+    end
     text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,-58,1,0))
     local b = button(row,"",UDim2.new(1,-48,0,6),UDim2.fromOffset(48,24)); corner(b,12)
     local knob = new("Frame",{ BackgroundColor3 = WHITE,BorderSizePixel = 0,
@@ -537,14 +683,17 @@ function Section:AddSlider(options)
     local suffix = options.Suffix or (options.ValueName and (" " .. tostring(options.ValueName))) or ""
     assert(finite(min) and finite(max) and max > min and finite(step) and step > 0
         and finite((max-min)/step),"Invalid slider range")
-    local row = self:_row("Slider",62)
-    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,-72,0,24))
-    local valueLabel = text(row,"",UDim2.new(1,-70,0,0),UDim2.fromOffset(70,24),12)
+    local compact = options.Compact == true
+    local row = self:_row("Slider",compact and 51 or 62)
+    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,-72,0,24),16,MUTED).Font = Enum.Font.GothamMedium
+    local valueLabel = text(row,"",UDim2.new(1,-70,0,0),UDim2.fromOffset(70,24),15)
+    valueLabel.Font = Enum.Font.GothamMedium
     valueLabel.TextXAlignment = Enum.TextXAlignment.Right
-    local minus = button(row,"−",UDim2.fromOffset(0,32),UDim2.fromOffset(26,26))
-    local plus = button(row,"+",UDim2.new(1,-26,0,32),UDim2.fromOffset(26,26))
+    local buttonY = compact and 26 or 32
+    local minus = button(row,"−",UDim2.fromOffset(0,buttonY),UDim2.fromOffset(23,23))
+    local plus = button(row,"+",UDim2.new(1,-23,0,buttonY),UDim2.fromOffset(23,23))
     local hit = new("TextButton",{ Text = "",AutoButtonColor = false,BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(36,27),Size = UDim2.new(1,-72,0,36) },row)
+        Position = UDim2.fromOffset(35,buttonY-5),Size = UDim2.new(1,-70,0,33) },row)
     local track = new("Frame",{ BackgroundColor3 = MUTED,BackgroundTransparency = 0.77,BorderSizePixel = 0,
         Position = UDim2.new(0,0,0.5,-3),Size = UDim2.new(1,0,0,6) },hit); corner(track,3)
     local fill = new("Frame",{ BorderSizePixel = 0,Size = UDim2.fromScale(0,1) },track); corner(fill,3)
@@ -596,25 +745,32 @@ function Section:AddDropdown(options)
     local values = table.clone(options.Options)
     local seen = {}
     for _,v in ipairs(values) do assert(type(v) == "string" and not seen[v],"Dropdown options must be unique strings"); seen[v] = true end
-    local row = self:_row("Dropdown",60)
-    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,0,0,22))
-    local b = button(row,"",UDim2.fromOffset(0,28),UDim2.new(1,0,0,30))
+    local inline = options.Inline == true
+    local rowHeight = inline and 44 or 60
+    local fieldStart = inline and 0.56 or 0
+    local row = self:_row("Dropdown",rowHeight)
+    local caption = text(row,options.Name or options.Id,UDim2.new(),
+        UDim2.new(inline and 0.55 or 1,0,0,inline and rowHeight or 22),16,MUTED)
+    caption.Font = Enum.Font.GothamMedium
+    local b = button(row,"",UDim2.new(fieldStart,0,0,inline and 5 or 28),UDim2.new(1-fieldStart,0,0,33))
+    b.TextSize = 16
+    addChevron(b)
     local menu = new("ScrollingFrame",{ Visible = false,BackgroundTransparency = 1,BorderSizePixel = 0,
-        Position = UDim2.fromOffset(0,66),Size = UDim2.new(1,0,0,math.min(#values*34,170)),
+        Position = UDim2.new(fieldStart,0,0,rowHeight+4),Size = UDim2.new(1-fieldStart,0,0,math.min(#values*34,170)),
         CanvasSize = UDim2.fromOffset(0,#values*34),ScrollBarThickness = 2 },row)
     list(menu,4)
-    local function collapse() menu.Visible = false; row.Size = UDim2.new(1,0,0,60) end
+    local function collapse() menu.Visible = false; row.Size = UDim2.new(1,0,0,rowHeight) end
     local function validate(v) assert(seen[v],"Invalid dropdown option: " .. tostring(v)); return v end
-    local control = self:_control(options,"Dropdown",options.Default or values[1],validate,function(v) b.Text = v .. "  ▾"; collapse() end)
+    local control = self:_control(options,"Dropdown",options.Default or values[1],validate,function(v) b.Text = v; collapse() end)
     self.Window:_connect(b.Activated,function()
         menu.Visible = not menu.Visible
-        row.Size = UDim2.new(1,0,0,menu.Visible and (70+math.min(#values*34,170)) or 60)
+        row.Size = UDim2.new(1,0,0,menu.Visible and (rowHeight+8+math.min(#values*34,170)) or rowHeight)
     end)
     local buttons = {}
     local function rebuild()
         for _,item in ipairs(buttons) do item:Destroy() end
         table.clear(buttons)
-        menu.Size = UDim2.new(1,0,0,math.min(#values*34,170))
+        menu.Size = UDim2.new(1-fieldStart,0,0,math.min(#values*34,170))
         menu.CanvasSize = UDim2.fromOffset(0,#values*34)
         for _,v in ipairs(values) do
             local item = button(menu,v,UDim2.new(),UDim2.new(1,-4,0,30))
@@ -644,9 +800,11 @@ function Section:AddDropdown(options)
     return control
 end
 function Section:AddKeybind(options)
-    local row = self:_row("Keybind",36)
-    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(0.55,0,1,0))
-    local b = button(row,"",UDim2.fromScale(0.56,0),UDim2.new(0.44,0,0,34))
+    local row = self:_row("Keybind",options.Inline and 44 or 36)
+    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(0.55,0,1,0),16,MUTED).Font = Enum.Font.GothamMedium
+    local b = button(row,"",UDim2.new(0.56,0,0,options.Inline and 5 or 0),UDim2.new(0.44,0,0,33))
+    b.TextSize = 16
+    if options.Inline then addChevron(b) end
     local function validate(v)
         if typeof(v) == "EnumItem" then assert(v.EnumType == Enum.KeyCode,"Use a keyboard KeyCode"); v = v.Name end
         assert(type(v) == "string" and Enum.KeyCode[v] and v ~= "Unknown","Invalid keyboard key")
@@ -682,12 +840,16 @@ function Section:AddTextbox(options)
     return control
 end
 function Section:AddColorPicker(options)
-    local row = self:_row("ColorPicker",62)
-    text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,0,0,22))
-    local swatch = button(row,"",UDim2.fromOffset(0,28),UDim2.fromOffset(34,30))
+    local inline = options.Inline == true
+    local row = self:_row("ColorPicker",inline and 44 or 62)
+    local caption = text(row,options.Name or options.Id,UDim2.new(),
+        UDim2.new(inline and 0.56 or 1,0,0,inline and 44 or 22),16,MUTED)
+    caption.Font = Enum.Font.GothamMedium
+    local swatch = button(row,"",inline and UDim2.new(1,-32,0,6) or UDim2.fromOffset(0,28),UDim2.fromOffset(32,32))
+    swatch:FindFirstChildOfClass("UIStroke").Transparency = 0.12
     local box = new("TextBox",{ Text = "",ClearTextOnFocus = false,Font = Enum.Font.Gotham,
         TextSize = 13,TextColor3 = WHITE,BackgroundColor3 = WHITE,BackgroundTransparency = 0.94,
-        Position = UDim2.fromOffset(44,28),Size = UDim2.new(1,-44,0,30) },row)
+        Visible = not inline, Position = UDim2.fromOffset(44,28),Size = UDim2.new(1,-44,0,30) },row)
     corner(box,7); stroke(box)
     local function validate(v)
         if typeof(v) == "Color3" then v = v:ToHex() end
@@ -705,7 +867,15 @@ function Section:AddColorPicker(options)
     end)
     local palette = {"E823FF","8B5CF6","38BDF8","34D399","FBBF24","FB7185"}
     local index = 0
-    self.Window:_connect(swatch.Activated,function() index = index % #palette + 1; control.Set(palette[index]) end)
+    self.Window:_connect(swatch.Activated,function()
+        if inline then
+            box.Visible = not box.Visible
+            box.Position,box.Size = UDim2.new(.56,-28,0,6),UDim2.new(.44,-12,0,32)
+        else
+            index = index % #palette + 1
+            control.Set(palette[index])
+        end
+    end)
     return control
 end
 function Section:AddColorpicker(options)
