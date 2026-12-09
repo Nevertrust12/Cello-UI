@@ -109,6 +109,6 @@ Window:LoadConfig(Saved)
 - If `loadstring` or `HttpGet` is unavailable, use the standard [Studio ModuleScript setup](STUDIO.md#tutorial-use-in-a-normal-roblox-experience).
 - BlurEffect affects the whole 3D world. Disable blur for transparent panels over a sharp scene.
 - Keybinds pause while typing and while the window is hidden. Escape cancels key capture.
-- Landscape works best on small screens; Cello scales the two-column layout down to fit.
+- On narrow screens, swipe across the tab bar and scroll down to reach the stacked cards.
 - Use `Window:SetVisible(false)` / `Window:SetVisible(true)` to hide/show. Use `Window:Destroy()` to remove the GUI and listeners before rebuilding it.
 - Demo session-save settings live only in memory. The JSON field allows manual export/import.

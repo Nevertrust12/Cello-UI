@@ -254,3 +254,77 @@ Cello:Destroy(); check(closed==1 and api._destroyed,"library Destroy and CloseCa
 check(next(Cello.Flags)==nil and next(Cello._windows)==nil,"library state cleared")
 print("PASS: " .. count .. " total assertions including Orion-style helpers")
 
+local layoutWindow = Cello:CreateWindow()
+local layoutTab = layoutWindow:AddTab({Name="Controls"})
+local otherTab = layoutWindow:AddTab({Name="Other"})
+local section = layoutTab:AddSection({Name="Input"})
+local endpoint = section:AddSlider({Name="Endpoint",Min=0,Max=10,Step=3,Default=9})
+local sliderRow = findText(section.Body,"Endpoint").Parent
+local hit = findText(sliderRow,"")
+local track = hit._children[1]
+track.AbsoluteSize = vector(100,6)
+findText(sliderRow,"+").Activated:Fire()
+check(endpoint:Get()==10,"plus reaches an off-grid maximum")
+findText(sliderRow,"−").Activated:Fire()
+check(endpoint:Get()==9,"minus returns to the last full step")
+
+local touch = {UserInputType=Enum.UserInputType.Touch,Position=vector(100,0),KeyCode=Enum.KeyCode.Unknown}
+local otherTouch = {UserInputType=Enum.UserInputType.Touch,Position=vector(0,0),KeyCode=Enum.KeyCode.Unknown}
+hit.InputBegan:Fire(touch)
+check(endpoint:Get()==10 and not layoutTab.Page.ScrollingEnabled,"touch slider locks page scrolling")
+UIS.InputChanged:Fire(otherTouch)
+UIS.InputEnded:Fire(otherTouch)
+check(endpoint:Get()==10 and not layoutTab.Page.ScrollingEnabled,"another touch cannot move or release the slider")
+touch.Position = vector(0,0)
+UIS.InputChanged:Fire(touch)
+check(endpoint:Get()==0,"owning touch drives the slider")
+layoutWindow:SelectTab("Other")
+check(layoutTab.Page.ScrollingEnabled and not layoutWindow._slider,"switching tabs releases the slider")
+layoutWindow:SelectTab("Controls")
+hit.InputBegan:Fire(touch)
+UIS.InputEnded:Fire(touch)
+check(layoutTab.Page.ScrollingEnabled,"ending the touch restores page scrolling")
+hit.InputBegan:Fire(touch)
+UIS.WindowFocusReleased:Fire()
+check(layoutTab.Page.ScrollingEnabled,"focus loss restores page scrolling")
+
+layoutWindow._surface.AbsoluteSize = vector(390,780)
+layoutWindow._surface:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+check(layoutTab.ColumnLayout.FillDirection==Enum.FillDirection.Vertical
+    and layoutWindow._nav.ScrollingDirection==Enum.ScrollingDirection.X,"portrait stacks cards under tabs")
+check(layoutTab.Columns[1].Visible and not layoutTab.Columns[2].Visible,"compact layout skips empty columns")
+layoutTab:AddSection({Name="Details",Column=2})
+check(layoutTab.Columns[2].Visible and layoutTab.Columns[2].Size.X.Scale==1,"right card takes full width in portrait")
+check(layoutWindow._uiScale.Scale==1 and layoutWindow.Root.Size.X.Offset<=366,"portrait uses readable scale")
+layoutWindow._surface.AbsoluteSize = vector(1280,480)
+layoutWindow._surface:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+check(layoutTab.ColumnLayout.FillDirection==Enum.FillDirection.Horizontal
+    and layoutWindow._nav.ScrollingDirection==Enum.ScrollingDirection.Y,"wide layout restores two columns and sidebar")
+check(layoutWindow._uiScale.Scale==1 and layoutWindow.Root.Size.Y.Offset==456,"short wide viewport reduces height before scale")
+check(layoutTab.Page.Visible and not otherTab.Page.Visible,"resize keeps the selected tab")
+
+local observations = {}
+section:AddToggle({Id="earlier",Default=true,Callback=function(value)
+    table.insert(observations,{"earlier",value,layoutWindow.Flags.later.Value})
+end})
+section:AddToggle({Id="later",Default=true,Callback=function(value)
+    table.insert(observations,{"later",value,layoutWindow.Flags.earlier.Value})
+end})
+layoutWindow:LoadConfig({Version=1,Values={later=false,earlier=false}})
+check(#observations==2 and observations[1][1]=="earlier" and observations[2][1]=="later",
+    "config queues changed callbacks in creation order")
+check(observations[1][2]==false and observations[1][3]==false and observations[2][3]==false,
+    "config preserves false and callbacks see all restored values")
+layoutWindow:LoadConfig({Version=1,Values={later=true,earlier=true}},true)
+check(#observations==2 and layoutWindow.Flags.later.Value==true,"silent restore updates flags without callbacks")
+
+local dynamic = section:AddDropdown({Name="Dynamic",Options={"A","B"}})
+local option = findText(section.Body,"B")
+local optionLink = option.Activated.listeners[1]
+local windowLinkCount = #layoutWindow._connections
+for i = 1,3 do dynamic:Refresh({"Option "..i},true) end
+check(not optionLink.Connected and #layoutWindow._connections==windowLinkCount,
+    "refresh disconnects obsolete dropdown handlers without accumulating window connections")
+layoutWindow:Destroy()
+print("PASS: " .. count .. " total assertions including layout, touch, and config regressions")
+

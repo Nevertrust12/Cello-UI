@@ -6,6 +6,8 @@ A glassy Roblox scripting UI library. Load Cello, create a window, then add your
 
 Smoked glass panels · magenta accents · cello logo · two-column sections · draggable window · mouse and touch input
 
+On narrow screens, swipe across the tabs and scroll down through the stacked cards. On wider screens, use the sidebar and two-column layout.
+
 ## Load the showcase
 
 ```lua
@@ -76,7 +78,7 @@ The preview is a generated visual concept. Roblox glass is approximated with tra
 
 ## Development
 
-After editing `Cello.lua` or `Example.client.lua`, run `./build.ps1` to regenerate `Demo.lua` and `Example.lua`. On Windows, run `./verify.ps1 -LuauDirectory C:/path/to/luau` with the official Luau CLI tools.
+Run `./build.ps1` after editing the library or either showcase to regenerate the standalone and remote-loading examples. On Windows, run `./verify.ps1 -LuauDirectory C:/path/to/luau` with the official Luau CLI tools.
 
 The loading pattern is comparable to collections such as [Roblox-Scripting-UI](https://github.com/ro0ti/Roblox-Scripting-UI). Cello's implementation is original; no third-party UI library code is included.
 

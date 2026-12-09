@@ -193,7 +193,7 @@ The demo saves settings only in memory for the current session. Cello does not w
 | Waiting forever for `Cello` | Check the ModuleScript is named exactly `Cello` in ReplicatedStorage. |
 | No visible blur | Enable Blur and increase strength; device graphics quality can affect rendering. Another larger BlurEffect takes priority. |
 | Everything behind the menu is blurred | BlurEffect affects the 3D world globally. Disable it for transparency without world blur. |
-| UI too small on a phone | Use landscape; the desktop-style two-column layout scales down to fit rather than reflowing. |
+| Need to reach more tabs or cards on a phone | Swipe across the tab bar and scroll down through the stacked cards. |
 | Panel hidden | Press the current toggle key or tap the bottom-left Cello button. |
 | Panel closed using × | It was destroyed. Run the initialization again to create a new window. |
 | Callback fails | Check Output for `[Cello callback]`; callbacks must implement your game's own behavior. |

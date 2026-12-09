@@ -1,8 +1,8 @@
 -- Cello UI-only showcase: standalone bundle.
 local Cello = (function()
--- Cello UI v1.1.0 | MIT | https://github.com/Nevertrust12/Cello-UI
+-- Cello UI v1.2.0 | MIT | https://github.com/Nevertrust12/Cello-UI
 -- Single-file client library: require(ModuleScript) or loadstring(source)().
-local Cello = { Version = "1.1.0", Flags = {}, _windows = {} }
+local Cello = { Version = "1.2.0", Flags = {}, _windows = {} }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -33,7 +33,7 @@ local function padding(object, amount)
         PaddingTop = UDim.new(0, amount), PaddingBottom = UDim.new(0, amount) }, object)
 end
 local function list(object, gap)
-    new("UIListLayout", { Padding = UDim.new(0, gap or 8),
+    return new("UIListLayout", { Padding = UDim.new(0, gap or 8),
         SortOrder = Enum.SortOrder.LayoutOrder }, object)
 end
 local function text(parent, value, position, size, fontSize, color)
@@ -58,6 +58,18 @@ local function callback(fn, value)
         local ok, err = pcall(fn, value)
         if not ok then warn("[Cello callback] " .. tostring(err)) end
     end)
+end
+local function isPointerStart(input)
+    return input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch
+end
+local function isPointerMove(start, input)
+    return input == start or (start.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement)
+end
+local function isPointerEnd(start, input)
+    return input == start or (start.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseButton1)
 end
 function Window:_connect(signal, fn)
     local connection = signal:Connect(fn)
@@ -118,7 +130,7 @@ function Cello:CreateWindow(options)
     local self = setmetatable({ Accent = options.Accent or Color3.fromRGB(232, 35, 255),
         Opacity = math.clamp(options.Opacity or 0.70, 0.15, 1), Animations = true,
         ToggleKey = options.ToggleKey or Enum.KeyCode.RightShift, _connections = {},
-        _painters = {}, _glassFrames = {}, _controls = {}, _tabs = {}, _destroyed = false,
+        _painters = {}, _glassFrames = {}, _controls = {}, _controlOrder = {}, _tabs = {}, _destroyed = false,
         _visible = true, _blurEnabled = options.Blur ~= false, _blurSize = 18, _scale = 1,
         Flags = {}, _closeCallback = options.CloseCallback }, Window)
     self.Gui = new("ScreenGui", { Name = options.Name or "CelloUI", ResetOnSpawn = false,
@@ -138,20 +150,22 @@ function Cello:CreateWindow(options)
         Size = UDim2.new(1,0,0,56), Active = true }, self.Root)
     local rule = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = WHITE,
         BackgroundTransparency = 0.87, Position = UDim2.fromOffset(0,55), Size = UDim2.new(1,0,0,1) }, self.Root)
-    self:_cello(self._header, UDim2.fromOffset(82,9), 36)
-    self:_cello(self._header, UDim2.fromOffset(208,11), 32)
-    text(self._header, options.Title or "Cello UI", UDim2.fromOffset(238,0), UDim2.fromOffset(510,56),20).Font = Enum.Font.GothamBold
+    self._navLogo = self:_cello(self._header, UDim2.fromOffset(82,9), 36)
+    self._titleLogo = self:_cello(self._header, UDim2.fromOffset(208,11), 32)
+    self._title = text(self._header, options.Title or "Cello UI", UDim2.fromOffset(238,0), UDim2.fromOffset(510,56),20)
+    self._title.Font = Enum.Font.GothamBold
     local hide = button(self._header, "−", UDim2.new(1,-80,0,15), UDim2.fromOffset(28,28))
     local close = button(self._header, "×", UDim2.new(1,-44,0,15), UDim2.fromOffset(28,28))
     self:_connect(hide.Activated, function() self:SetVisible(false) end)
     self:_connect(close.Activated, function() self:Destroy() end)
+    self._hideButton, self._closeButton = hide,close
     self._nav = new("ScrollingFrame", { Name = "Tabs", BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10,68), Size = UDim2.new(0,174,1,-112), BorderSizePixel = 0,
         ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, self.Root)
-    list(self._nav, 8)
-    new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0,
+    self._navLayout = list(self._nav, 8)
+    self._divider = new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0,
         Position = UDim2.fromOffset(194,56), Size = UDim2.new(0,1,1,-56) }, self.Root)
-    text(self.Root, "CELLO / " .. Cello.Version, UDim2.new(0,20,1,-36), UDim2.fromOffset(160,20),10,MUTED)
+    self._versionLabel = text(self.Root, "CELLO / " .. Cello.Version, UDim2.new(0,20,1,-36), UDim2.fromOffset(160,20),10,MUTED)
     self._pages = new("Frame", { Name = "Pages", BackgroundTransparency = 1,
         Position = UDim2.fromOffset(212,74), Size = UDim2.new(1,-230,1,-92) }, self.Root)
     self._reopen = button(self._surface,"Cello",UDim2.new(0,16,1,-48),UDim2.fromOffset(90,32))
@@ -164,27 +178,25 @@ function Cello:CreateWindow(options)
     self._toastText.TextWrapped = true
     self._toastText.TextTruncate = Enum.TextTruncate.None
     self:_connect(self._surface:GetPropertyChangedSignal("AbsoluteSize"), function() self:_fit() end)
-    local drag, start, origin
     self:_connect(self._header.InputBegan, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            drag, start, origin = input, input.Position, self.Root.Position
+        if isPointerStart(input) and not self._drag and not self._slider then
+            self._drag = { input = input, start = input.Position, origin = self.Root.Position }
         end
     end)
     self:_connect(UIS.InputChanged, function(input)
-        if self._slider then
-            if input == self._slider.input or input.UserInputType == Enum.UserInputType.MouseMovement then
-                self._slider.update(input.Position.X)
-            end
-        elseif drag and (input == drag or input.UserInputType == Enum.UserInputType.MouseMovement) then
-            local delta = input.Position - start
+        local slider,drag = self._slider,self._drag
+        if slider and isPointerMove(slider.input,input) then
+            slider.update(input.Position.X)
+        elseif drag and isPointerMove(drag.input,input) then
+            local delta,origin = input.Position-drag.start,drag.origin
             self.Root.Position = UDim2.new(origin.X.Scale,origin.X.Offset+delta.X,origin.Y.Scale,origin.Y.Offset+delta.Y)
             self:_clampPosition()
         end
     end)
     self:_connect(UIS.InputEnded,function(input)
-        if input == drag or input.UserInputType == Enum.UserInputType.MouseButton1 then drag = nil end
-        if self._slider and (input == self._slider.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
-            self._slider = nil
+        if self._drag and isPointerEnd(self._drag.input,input) then self._drag = nil end
+        if self._slider and isPointerEnd(self._slider.input,input) then
+            self:_endSlider()
         end
         for _,control in pairs(self._controls) do
             if control._heldKey == input.KeyCode and control._release then control._release() end
@@ -193,7 +205,11 @@ function Cello:CreateWindow(options)
     self:_connect(UIS.InputBegan,function(input,processed)
         if self._capture and input.UserInputType == Enum.UserInputType.Keyboard then
             local capture = self._capture; self._capture = nil
-            if input.KeyCode == Enum.KeyCode.Escape then capture.refresh() else capture.Set(input.KeyCode) end
+            if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Unknown then
+                capture.refresh()
+            else
+                capture.Set(input.KeyCode)
+            end
             return
         end
         if processed or UIS:GetFocusedTextBox() then return end
@@ -204,7 +220,9 @@ function Cello:CreateWindow(options)
         end
     end)
     self:_connect(UIS.WindowFocusReleased,function()
-        self._slider, drag = nil, nil
+        self:_endSlider()
+        self._drag = nil
+        self:_cancelCapture()
         self:_releaseBinds()
     end)
     self:_connect(self.Gui.Destroying,function() self:Destroy() end)
@@ -215,7 +233,7 @@ function Cello:CreateWindow(options)
 end
 function Window:_clampPosition()
     local v = self._surface.AbsoluteSize
-    local size = self.Root.AbsoluteSize
+    local size = self._renderedSize or self.Root.AbsoluteSize
     if v.X <= 0 or v.Y <= 0 then return end
     local x = self.Root.Position.X.Scale*v.X+self.Root.Position.X.Offset
     local y = self.Root.Position.Y.Scale*v.Y+self.Root.Position.Y.Offset
@@ -227,7 +245,44 @@ function Window:_fit()
     if self._destroyed then return end
     local v = self._surface.AbsoluteSize
     if v.X <= 0 or v.Y <= 0 then return end
-    self._uiScale.Scale = math.max(0.1,math.min(self._scale,(v.X-24)/940,(v.Y-24)/580))
+    local width,height = math.max(1,v.X-24),math.max(1,v.Y-24)
+    local compact = width < 740
+    local baseWidth = compact and 320 or 940
+    local scale = math.min(self._scale,width/baseWidth,height/280,compact and 1 or 1.5)
+    local panelWidth = compact and math.min(540,math.floor(width/scale)) or 940
+    local panelHeight = math.min(compact and 680 or 580,math.floor(height/scale))
+    if self._compact ~= compact then
+        self._compact = compact
+        self:_endSlider()
+        self._drag = nil
+        self.Root.Position = UDim2.fromScale(0.5,0.5)
+        self._navLogo.Visible = not compact
+        self._titleLogo.Position = compact and UDim2.fromOffset(16,11) or UDim2.fromOffset(208,11)
+        self._title.Position = compact and UDim2.fromOffset(46,0) or UDim2.fromOffset(238,0)
+        self._title.Size = compact and UDim2.new(1,-138,0,56) or UDim2.fromOffset(510,56)
+        self._hideButton.Size = UDim2.fromOffset(compact and 36 or 28,compact and 36 or 28)
+        self._closeButton.Size = self._hideButton.Size
+        self._hideButton.Position = compact and UDim2.new(1,-86,0,10) or UDim2.new(1,-80,0,15)
+        self._closeButton.Position = compact and UDim2.new(1,-44,0,10) or UDim2.new(1,-44,0,15)
+        self._divider.Visible = not compact
+        self._versionLabel.Visible = not compact
+        self._nav.Position = UDim2.fromOffset(10,68)
+        self._nav.Size = compact and UDim2.new(1,-20,0,54) or UDim2.new(0,174,1,-112)
+        self._navLayout.FillDirection = compact and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+        self._nav.ScrollingDirection = compact and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
+        self._nav.AutomaticCanvasSize = compact and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
+        self._nav.CanvasPosition = Vector2.new(0,0)
+        self._pages.Position = compact and UDim2.fromOffset(12,134) or UDim2.fromOffset(212,74)
+        self._pages.Size = compact and UDim2.new(1,-24,1,-150) or UDim2.new(1,-230,1,-92)
+        for _,tab in ipairs(self._tabs) do
+            tab:_layout()
+            tab.Page.CanvasPosition = Vector2.new(0,0)
+        end
+    end
+    self.Root.Size = UDim2.fromOffset(panelWidth,panelHeight)
+    self._toast.Size = UDim2.fromOffset(math.min(340,math.max(1,v.X-40)),64)
+    self._uiScale.Scale = scale
+    self._renderedSize = Vector2.new(panelWidth*scale,panelHeight*scale)
     self:_clampPosition()
 end
 function Window:SetVisible(visible)
@@ -235,9 +290,22 @@ function Window:SetVisible(visible)
     self._visible = visible == true
     self.Root.Visible, self._reopen.Visible = self._visible, not self._visible
     self._blur.Enabled = self._visible and self._blurEnabled
-    self._slider = nil
+    self:_endSlider()
+    self._drag = nil
     if not self._visible then self:_releaseBinds() end
-    if self._capture then self._capture.refresh(); self._capture = nil end
+    self:_cancelCapture()
+end
+function Window:_endSlider()
+    local slider = self._slider
+    if not slider then return end
+    self._slider = nil
+    slider.page.ScrollingEnabled = slider.wasScrolling
+end
+function Window:_cancelCapture()
+    if not self._capture then return end
+    local capture = self._capture
+    self._capture = nil
+    capture.refresh()
 end
 function Window:_releaseBinds()
     for _,control in pairs(self._controls) do
@@ -275,11 +343,13 @@ end
 function Window:Destroy()
     if self._destroyed then return end
     self._destroyed = true
+    self:_endSlider()
     self:_releaseBinds()
     for _,connection in ipairs(self._connections) do connection:Disconnect() end
     self._blur:Destroy(); self.Gui:Destroy()
     self._slider, self._capture = nil, nil
     table.clear(self._connections); table.clear(self._painters); table.clear(self._controls)
+    table.clear(self._controlOrder)
     table.clear(self._glassFrames); table.clear(self._tabs)
     table.clear(self.Flags)
     Cello._windows[self] = nil
@@ -290,6 +360,11 @@ function Window:SelectTab(name)
     local found
     for _,tab in ipairs(self._tabs) do if tab.Name == name then found = tab end end
     assert(found,"Unknown tab: " .. tostring(name))
+    if self._selectedTab ~= found then
+        self:_endSlider()
+        self:_cancelCapture()
+        self._selectedTab = found
+    end
     for _,tab in ipairs(self._tabs) do
         tab.Page.Visible = tab == found
         tab.Button.BackgroundTransparency = tab == found and 0.78 or 1
@@ -302,34 +377,55 @@ function Window:AddTab(options)
     options = options or {}
     local name = options.Name or ("Tab " .. (#self._tabs+1))
     for _,existing in ipairs(self._tabs) do assert(existing.Name ~= name,"Duplicate tab: " .. name) end
-    local tab = setmetatable({ Window = self, Name = name },Tab)
+    local tab = setmetatable({ Window = self, Name = name, SectionCounts = {0,0} },Tab)
     tab.Button = button(self._nav,"",UDim2.new(),UDim2.new(1,-4,0,68))
+    tab.Button.LayoutOrder = #self._tabs+1
     tab.Button.BackgroundTransparency = 1
     tab.Border = tab.Button:FindFirstChildOfClass("UIStroke")
     tab.Label = text(tab.Button,name,UDim2.fromOffset(16,10),UDim2.new(1,-30,0,22),14)
     tab.Label.Font = Enum.Font.GothamMedium
-    text(tab.Button,options.Description or "",UDim2.fromOffset(16,33),UDim2.new(1,-30,0,22),10,MUTED)
+    tab.Description = text(tab.Button,options.Description or "",UDim2.fromOffset(16,33),UDim2.new(1,-30,0,22),10,MUTED)
     self:_paint(function() tab.Button.BackgroundColor3 = self.Accent; tab.Border.Color = self.Accent end)
     tab.Page = new("ScrollingFrame",{ Name = name, Size = UDim2.fromScale(1,1),
         BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+        ScrollingEnabled = true, ScrollingDirection = Enum.ScrollingDirection.Y,
         CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false },self._pages)
     self:_paint(function() tab.Page.ScrollBarImageColor3 = self.Accent end)
     tab.Columns = {}
+    local columns = new("Frame", { BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y,
+        Size = UDim2.new(1,0,0,0) },tab.Page)
+    tab.ColumnLayout = list(columns,20)
     for i = 1,2 do
         local column = new("Frame",{ BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y,
-            Position = UDim2.new((i-1)*0.5,i == 2 and 8 or 0,0,0), Size = UDim2.new(0.5,-12,0,0) },tab.Page)
+            LayoutOrder = i, Size = UDim2.new(0.5,-12,0,0) },columns)
         list(column,16); tab.Columns[i] = column
     end
     self:_connect(tab.Button.Activated,function() self:SelectTab(name) end)
     table.insert(self._tabs,tab)
+    tab:_layout()
     if #self._tabs == 1 then self:SelectTab(name) end
     return tab
+end
+function Tab:_layout()
+    local compact = self.Window._compact == true
+    self.Button.Size = compact and UDim2.fromOffset(124,50) or UDim2.new(1,-4,0,68)
+    self.Label.Position = UDim2.fromOffset(16,compact and 14 or 10)
+    self.Description.Visible = not compact
+    self.ColumnLayout.FillDirection = compact and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+    for i,column in ipairs(self.Columns) do
+        column.Size = compact and UDim2.new(1,-6,0,0) or UDim2.new(0.5,-12,0,0)
+        column.Visible = not compact or self.SectionCounts[i] > 0
+    end
 end
 function Tab:AddSection(options)
     options = options or {}
     local window = self.Window
-    local section = setmetatable({ Window = window },Section)
-    section.Frame = window:_glass(self.Columns[options.Column == 2 and 2 or 1],UDim2.new(),UDim2.new(1,0,0,0))
+    local section = setmetatable({ Window = window, Page = self.Page },Section)
+    local index = options.Column == 2 and 2 or 1
+    section.Frame = window:_glass(self.Columns[index],UDim2.new(),UDim2.new(1,0,0,0))
+    self.SectionCounts[index] += 1
+    section.Frame.LayoutOrder = self.SectionCounts[index]
+    self.Columns[index].Visible = true
     section.Frame.AutomaticSize = Enum.AutomaticSize.Y
     local title = text(section.Frame,options.Name or "Section",UDim2.fromOffset(16,0),UDim2.new(1,-32,0,46),16)
     title.Font = Enum.Font.GothamBold
@@ -359,19 +455,27 @@ function Section:_control(options, kind, initial, validate, render)
     local control = { Kind = kind, Value = value, _save = options.Save ~= false }
     control.Get = function() return value end
     control._read = control.Get
+    control._apply = function(nextValue)
+        local changed = value ~= nextValue
+        value = nextValue
+        control.Value = control._valueTransform and control._valueTransform(value) or value
+        render(value)
+        return changed
+    end
+    control._notifyChanged = function(nextValue)
+        if control._release then control._release() end
+        callback(options.Callback,nextValue)
+    end
     control.Set = function(first, second, third)
         assert(not window._destroyed,"Window destroyed")
         local input, silent = first,second
         if first == control then input,silent = second,third end
         local nextValue = validate(input)
-        local changed = value ~= nextValue
-        value = nextValue
-        control.Value = control._valueTransform and control._valueTransform(value) or value
-        render(value)
-        if changed and not silent then callback(options.Callback,value) end
+        if control._apply(nextValue) and not silent then control._notifyChanged(nextValue) end
     end
     control._validate, control._render = validate, function() render(value) end
     window._controls[id] = control
+    table.insert(window._controlOrder,id)
     window.Flags[id] = control
     render(value)
     return control
@@ -431,7 +535,8 @@ end
 function Section:AddSlider(options)
     local min,max,step = options.Min or 0,options.Max or 100,options.Step or options.Increment or 1
     local suffix = options.Suffix or (options.ValueName and (" " .. tostring(options.ValueName))) or ""
-    assert(finite(min) and finite(max) and max > min and finite(step) and step > 0,"Invalid slider range")
+    assert(finite(min) and finite(max) and max > min and finite(step) and step > 0
+        and finite((max-min)/step),"Invalid slider range")
     local row = self:_row("Slider",62)
     text(row,options.Name or options.Id,UDim2.new(),UDim2.new(1,-72,0,24))
     local valueLabel = text(row,"",UDim2.new(1,-70,0,0),UDim2.fromOffset(70,24),12)
@@ -447,25 +552,42 @@ function Section:AddSlider(options)
         Size = UDim2.fromOffset(16,16),Position = UDim2.fromScale(0,0.5) },track); corner(knob,8)
     local function validate(v)
         assert(finite(v),"Slider expects a finite number")
-        return math.clamp(min+math.floor((math.clamp(v,min,max)-min)/step+0.5)*step,min,max)
+        if v <= min then return min end
+        if v >= max then return max end
+        local snapped = math.clamp(min+math.floor((v-min)/step+0.5)*step,min,max)
+        if max-v < math.abs(snapped-v) then return max end
+        return snapped
     end
     local control = self:_control(options,"Slider",options.Default or min,validate,function(v)
         local alpha = (v-min)/(max-min)
         fill.Size,knob.Position = UDim2.fromScale(alpha,1),UDim2.fromScale(alpha,0.5)
-        valueLabel.Text = string.format("%.3f",v):gsub("0+$",""):gsub("%.$","") .. suffix
+        valueLabel.Text = string.format("%.10g",v) .. suffix
     end)
     self.Window:_paint(function()
         fill.BackgroundColor3 = options.Color or self.Window.Accent
         knob.BackgroundColor3 = options.Color or self.Window.Accent
     end)
-    self.Window:_connect(minus.Activated,function() control.Set(control.Get()-step) end)
+    self.Window:_connect(minus.Activated,function()
+        local value = control.Get()
+        if value == max then
+            local steps = (max-min)/step
+            local nearest = math.round(steps)
+            if math.abs(steps-nearest) < 1e-10 then steps = nearest end
+            control.Set(min+math.max(0,math.ceil(steps)-1)*step)
+        else
+            control.Set(value-step)
+        end
+    end)
     self.Window:_connect(plus.Activated,function() control.Set(control.Get()+step) end)
     self.Window:_connect(hit.InputBegan,function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local window,page = self.Window,self.Page
+        if not isPointerStart(input) or window._slider or window._drag then return end
         local function update(x)
             if track.AbsoluteSize.X > 0 then control.Set(min+math.clamp((x-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)*(max-min)) end
         end
-        self.Window._slider = { input = input,update = update }; update(input.Position.X)
+        window._slider = { input = input, update = update, page = page, wasScrolling = page.ScrollingEnabled }
+        page.ScrollingEnabled = false
+        update(input.Position.X)
     end)
     return control
 end
@@ -488,17 +610,17 @@ function Section:AddDropdown(options)
         menu.Visible = not menu.Visible
         row.Size = UDim2.new(1,0,0,menu.Visible and (70+math.min(#values*34,170)) or 60)
     end)
-    local buttons,links = {},{}
+    local buttons = {}
     local function rebuild()
-        for _,link in ipairs(links) do link:Disconnect() end
         for _,item in ipairs(buttons) do item:Destroy() end
-        table.clear(buttons); table.clear(links)
+        table.clear(buttons)
         menu.Size = UDim2.new(1,0,0,math.min(#values*34,170))
         menu.CanvasSize = UDim2.fromOffset(0,#values*34)
         for _,v in ipairs(values) do
             local item = button(menu,v,UDim2.new(),UDim2.new(1,-4,0,30))
             table.insert(buttons,item)
-            table.insert(links,self.Window:_connect(item.Activated,function() control.Set(v) end))
+            -- Destroying the option also disconnects its Activated listener.
+            item.Activated:Connect(function() control.Set(v) end)
         end
     end
     control.Refresh = function(first,second,third)
@@ -599,7 +721,6 @@ function Section:AddBind(options)
     local settings = table.clone(options)
     settings.Callback,settings.OnPressed = nil,nil
     local control = self:AddKeybind(settings)
-    local originalSet = control.Set
     control._valueTransform = function(name) return Enum.KeyCode[name] end
     control.Get = function() return Enum.KeyCode[control._read()] end
     control.Value = control.Get()
@@ -608,10 +729,6 @@ function Section:AddBind(options)
             control._heldKey = nil
             callback(options.Callback,false)
         end
-    end
-    control.Set = function(...)
-        control._release()
-        return originalSet(...)
     end
     control._onPressed = function(key)
         if options.Hold then
@@ -635,11 +752,22 @@ function Window:LoadConfig(config, silent)
     if type(config) == "string" then config = HttpService:JSONDecode(config) end
     assert(type(config) == "table" and config.Version == 1 and type(config.Values) == "table","Invalid Cello config")
     local pending = {}
-    for id,value in pairs(config.Values) do
-        local control = self._controls[id]
-        if control then pending[id] = control._validate(value) end
+    for _,id in ipairs(self._controlOrder) do
+        local value = config.Values[id]
+        if value ~= nil then
+            local control = self._controls[id]
+            table.insert(pending,{ control = control, value = control._validate(value) })
+        end
     end
-    for id,value in pairs(pending) do self._controls[id].Set(value,silent) end
+    local changed = {}
+    for _,entry in ipairs(pending) do
+        if entry.control._apply(entry.value) then table.insert(changed,entry) end
+    end
+    if silent then return end
+    for _,entry in ipairs(changed) do
+        if self._destroyed then break end
+        entry.control._notifyChanged(entry.value)
+    end
 end
 
 -- Familiar library-building shorthand. These delegate to the same Cello renderer.

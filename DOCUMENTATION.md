@@ -1,6 +1,6 @@
 # Cello Library
 
-Version 1.1.0. An original glassy Lua UI library with a familiar construction API inspired by [Orion's documentation](https://github.com/jensonhirst/Orion/blob/main/Documentation.md). Cello keeps its cello logo, magenta accents, sidebar, and two-column glass cards.
+Version 1.2.0. A glassy Lua UI library with a cello logo, magenta accents, and a construction API inspired by [Orion](https://github.com/jensonhirst/Orion/blob/main/Documentation.md).
 
 This page describes implemented Cello methods, not complete Orion compatibility. The remote examples load this repository's main branch; replace main with a reviewed commit SHA to pin a fixed version.
 
@@ -33,6 +33,8 @@ local Right = Tab:AddSection({ Name = "Display", Column = 2 })
 ```
 
 Tab names must be unique. Columns 1 and 2 are left and right. Add controls to a section using the methods below. Those methods also work directly on Tab, where a General card is created automatically on the left.
+
+On narrow viewports, tabs move to a horizontal scrolling bar and column 2 appears below column 1. The selected tab and its controls stay in place as the layout switches.
 
 ## Buttons
 
@@ -68,7 +70,7 @@ local Radius = Left:AddSlider({
 Radius:Set(200)
 ```
 
-Values snap to Increment and clamp to the range. Step is an alternative to Increment. ValueName adds a unit; Suffix specifies exact suffix text. Optional Color supplies a Color3 for that slider.
+Values snap to Increment and clamp to the range. Both endpoints are reachable even if the range is uneven. Step is an alternative to Increment. ValueName adds a unit. Suffix specifies exact suffix text. Optional Color supplies a Color3 for that slider.
 
 ## Color pickers
 
@@ -158,7 +160,7 @@ Window:LoadConfig(Saved)
 
 Flag and Id identify controls. Omitted identifiers are generated; stable explicit IDs make settings portable across script edits. Window.Flags belongs to that window; Cello.Flags points to the most recently created window. Value updates even when Set is silent.
 
-ExportConfig returns JSON; GetConfig returns a Lua table. Set `Save = false` to exclude a value control. Other value controls are included by default. LoadConfig accepts either format. Its optional second argument true skips callbacks. Invalid known values reject the load before applying values; unknown IDs are ignored.
+ExportConfig returns JSON. GetConfig returns a Lua table. Set `Save = false` to exclude a value control. Other value controls are included by default. LoadConfig accepts either format and reads existing version 1 configs. It validates and applies all known values before scheduling changed callbacks in control creation order. Unknown IDs are ignored. Pass true as the second argument to skip callbacks.
 
 Persistence is explicit: store the JSON yourself. The preview saves only in session memory. Cello does not implement executor file saving, ConfigFolder, premium gates, or Orion intro screens.
 
