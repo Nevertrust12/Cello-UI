@@ -4,7 +4,7 @@
 local RunService = game:GetService("RunService")
 assert(RunService:IsClient(), "Cello: load the UI from a client script")
 
-if script and script:IsA("ModuleScript") then
+if typeof(script) == "Instance" and script:IsA("ModuleScript") then
     local module = script.Parent:FindFirstChild("Cello")
     assert(module and module:IsA("ModuleScript") and module ~= script,
         "Cello: place the Cello ModuleScript beside LibraryLoader, then require LibraryLoader from a LocalScript")
