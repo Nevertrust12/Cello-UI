@@ -1,5 +1,7 @@
 # Cello UI Library
 
+**New to reusing Cello?** Start with [the loading and reuse guide](REUSE.md): a library-only loader, a reusable menu factory, and complete remote and Studio examples. [LibraryLoader.lua](LibraryLoader.lua) returns the library; Loader.lua still opens the demo.
+
 Cello v1.3.0 is a glassy Roblox UI library. Load Cello, create a window, then add your own tabs and controls through its API.
 
 ![Cello UI visual concept](concept.png)
